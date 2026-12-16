@@ -31,6 +31,7 @@ function resumo(clienteId) {
     os: oss.map((o) => ({
       numero: o.numero, status: o.status, equipamento: o.equipamento || '', modelo: o.marcaModelo || '', defeito: o.defeito || '', laudo: o.laudo || '',
       entrada: o.data_inicial || '', previsao: o.data_final || '', conclusao: o.data_conclusao || '', garantia_dias: o.garantia_dias || 0,
+      fotos: (o.fotos || []).map((f) => ({ id: f.id, etapa: f.etapa })),
       itens: (o.itens || []).map((i) => ({ nome: i.nome, qtd: i.qtd, preco: i.preco })), desconto: o.desconto || 0, total: o.total || 0,
       etapas: (o.historico || []).filter((h) => /^Status|^OS aberta/.test(h.txt)).map((h) => ({ em: h.em, txt: h.txt.replace(/^Status: .* → /, '').replace(/^OS aberta \((.*)\)$/, '$1') })),
     })),

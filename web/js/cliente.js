@@ -3,6 +3,8 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { firebaseConfig } from './config.js';
 import { esc, money, fmtDate, waLink, fmtPhone } from './ui.js';
+import { ETAPAS_FOTO, abrirFoto } from './fotos.js';
+import { getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const ETAPAS = [
   ['Recebido', 'inbox'],
@@ -53,6 +55,7 @@ function cardOS(o, emp, aberta) {
       ${garantiaAte ? `<div class="p-info ${naGarantia ? 'ok' : ''}"><i class="fa-solid fa-shield-halved"></i> ${naGarantia ? 'Em garantia até' : 'Garantia encerrada em'} <strong>${fmtDate(garantiaAte)}</strong></div>` : ''}
       <div class="p-sec"><h4>Defeito informado</h4><p>${esc(o.defeito || '—')}</p></div>
       ${o.laudo ? `<div class="p-sec"><h4>Laudo técnico</h4><p>${esc(o.laudo)}</p></div>` : ''}
+      ${(o.fotos || []).length ? `<div class="p-sec"><h4>Fotos do seu equipamento</h4>${ETAPAS_FOTO.filter(([k]) => o.fotos.some((f) => f.etapa === k)).map(([k, nome]) => `<div class="p-fotos-etapa"><small>${nome}</small><div class="foto-grid">${o.fotos.filter((f) => f.etapa === k).map((f) => `<figure class="foto"><img alt="" data-foto="${esc(f.id)}" data-leg="${nome} · OS #${o.numero}"></figure>`).join('')}</div></div>`).join('')}</div>` : ''}
       ${itens.length ? `<div class="p-sec"><h4>Orçamento</h4><div class="p-itens">
         ${itens.map((i) => `<div><span>${i.qtd > 1 ? i.qtd + '× ' : ''}${esc(i.nome)}</span><span class="mono">${money(i.qtd * i.preco)}</span></div>`).join('')}
         ${o.desconto ? `<div class="muted"><span>Desconto</span><span class="mono">− ${money(o.desconto)}</span></div>` : ''}
@@ -85,7 +88,18 @@ export function render(d) {
   document.getElementById('pFoot').innerHTML = `<strong>${esc(emp.nome || '')}</strong>${emp.endereco ? `<br>${esc(emp.endereco)}` : ''}${emp.telefone ? `<br>${esc(fmtPhone(emp.telefone))}` : ''}${emp.garantia ? `<details><summary>Termo de garantia</summary><p>${esc(emp.garantia)}</p></details>` : ''}`;
 }
 
+const fotoCache = new Map();
+export function carregarFotos(ler) {
+  main.querySelectorAll('img[data-foto]:not([src])').forEach(async (img) => {
+    const id = img.dataset.foto;
+    if (!fotoCache.has(id)) fotoCache.set(id, ler(id).catch(() => null));
+    const u = await fotoCache.get(id);
+    if (u) img.src = u; else img.closest('.foto').classList.add('erro');
+  });
+}
 main.addEventListener('click', (e) => {
+  const im = e.target.closest('img[data-foto]');
+  if (im?.src) { abrirFoto(im.src, im.dataset.leg); return; }
   const h = e.target.closest('.p-os-head');
   if (!h) return;
   const card = h.parentElement;
@@ -97,12 +111,14 @@ if (!window.__portalTeste) {
   if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) erro('Confira se o link foi copiado inteiro.');
   else {
     const db = getFirestore(initializeApp(firebaseConfig));
+    const ler = async (id) => { const d = await getDoc(doc(db, 'osFotos', id)); return d.exists() ? d.data().img : null; };
     // Mantém abertos os cartões que o cliente expandiu quando chega atualização
     onSnapshot(doc(db, 'portal', token), (s) => {
       if (!s.exists()) return erro('Este link de acompanhamento não existe ou foi desativado. Fale com a loja.');
       const abertos = [...main.querySelectorAll('.p-os.open .p-os-tit small')].map((x) => x.textContent);
       render(s.data());
       if (abertos.length) main.querySelectorAll('.p-os').forEach((c) => c.classList.toggle('open', abertos.includes(c.querySelector('.p-os-tit small').textContent)));
+      carregarFotos(ler);
     }, () => erro('Não foi possível carregar. Verifique sua internet.'));
   }
 }

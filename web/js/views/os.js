@@ -5,6 +5,7 @@ import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 import { abrirFormCliente } from './clientes.js';
 import { imprimirOS } from './imprimir.js';
 import { tokenDoCliente, linkPortal } from '../portal-sync.js';
+import { comprimir, ETAPAS_FOTO, abrirFoto } from '../fotos.js';
 
 const EQUIPAMENTOS = ['Notebook', 'Computador Desktop', 'Smartphone', 'Tablet', 'Impressora', 'Monitor', 'Console', 'Outro'];
 const addDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -169,6 +170,7 @@ async function mudarStatus(o, status) {
   await DB.upd('os', o.id, { status, historico: hist, ...extra });
   toast(`Status alterado para “${status}”.`);
   if (['Finalizado', 'Entregue'].includes(status) && !o.faturado && totaisOS(o).total > 0) faturar({ ...o, status });
+  if (status === 'Entregue') agradecerEntrega({ ...o, status });
 }
 
 function faturar(o) {
@@ -235,7 +237,7 @@ function drawDetalhe() {
   </div>
   <div class="grid g-3">
     <div class="card span-2">
-      <div class="tabs">${[['detalhes', 'Detalhes'], ['itens', `Produtos e serviços (${itens.length})`], ['laudo', 'Laudo técnico'], ['historico', 'Histórico']].map(([k, l]) => `<button class="tab ${aba === k ? 'on' : ''}" data-aba="${k}">${l}</button>`).join('')}</div>
+      <div class="tabs">${[['detalhes', 'Detalhes'], ['itens', `Produtos e serviços (${itens.length})`], ['fotos', `Fotos (${(o.fotos || []).length})`], ['laudo', 'Laudo técnico'], ['historico', 'Histórico']].map(([k, l]) => `<button class="tab ${aba === k ? 'on' : ''}" data-aba="${k}">${l}</button>`).join('')}</div>
       <div id="abaBody"></div>
     </div>
     <div class="grid" style="align-content:start">
@@ -275,6 +277,7 @@ function drawDetalhe() {
   };
   el.querySelector('#del').onclick = async () => {
     if (!(await confirmar(`Excluir a OS #${o.numero}? ${o.faturado ? 'O lançamento no financeiro continuará existindo.' : ''}`))) return;
+    await Promise.all((o.fotos || []).map((f) => DB.apagarFoto(f.id).catch(() => {})));
     await DB.del('os', o.id);
     toast(`OS #${o.numero} excluída.`);
     location.hash = '#/os';
@@ -307,6 +310,8 @@ function drawAba(o, t) {
       toast('Item removido.', 'ok', { label: 'Desfazer', run: () => salvarItens(DB.get('os', o.id), antes) });
     }));
     if (o.faturado) { body.querySelector('#addP').disabled = true; body.querySelector('#addS').disabled = true; }
+  } else if (aba === 'fotos') {
+    drawFotos(o, body);
   } else if (aba === 'laudo') {
     body.innerHTML = `<div class="card-body"><label class="field"><span>Laudo técnico / diagnóstico</span><textarea id="laudo" rows="8" placeholder="Descreva o diagnóstico, o que foi feito e recomendações.">${esc(o.laudo || '')}</textarea></label>
       <div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn btn-primary" id="salvaLaudo">${icon('check')} Salvar laudo</button></div></div>`;
@@ -340,5 +345,82 @@ export async function compartilharPortal(clienteId, fone, titulo = 'Acompanhe se
     body: `<p class="muted" style="margin-top:0">O cliente vê por este link o andamento de todas as OS dele, o orçamento e o laudo, sem precisar de senha. O link já foi copiado.</p>
       <input readonly value="${esc(url)}" onclick="this.select()">`,
     foot: `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${icon('eye')} Ver como o cliente</a>${wa ? `<a class="btn btn-primary" href="${esc(wa)}" target="_blank" rel="noopener">${icon('comment')} Enviar no WhatsApp</a>` : ''}`,
+  });
+}
+
+// ---------- Fotos (chegada, execução, saída) ----------
+function drawFotos(o, body) {
+  const fotos = o.fotos || [];
+  body.innerHTML = `<div class="card-body fotos-etapas">${ETAPAS_FOTO.map(([k, nome, desc]) => {
+    const lista = fotos.filter((f) => f.etapa === k);
+    return `<section class="foto-etapa"><div class="foto-etapa-head"><div><strong>${nome}</strong> <span class="muted">· ${lista.length}</span><div class="cell-sub">${desc}</div></div>
+      <label class="btn btn-sm"><input type="file" accept="image/*" multiple hidden data-etapa="${k}">${icon('camera')} Adicionar</label></div>
+      <div class="foto-grid">${lista.map((f) => `<figure class="foto" data-id="${f.id}"><img alt="" data-foto="${f.id}"><button class="foto-del" data-del="${f.id}" title="Excluir foto">${icon('xmark')}</button></figure>`).join('') || `<div class="foto-vazia">${icon('image')}<span>Sem fotos</span></div>`}</div></section>`;
+  }).join('')}</div>`;
+  body.querySelectorAll('img[data-foto]').forEach(async (img) => { const u = await DB.lerFoto(img.dataset.foto).catch(() => null); if (u) img.src = u; else img.closest('.foto').classList.add('erro'); });
+  body.querySelectorAll('input[type=file]').forEach((inp) => inp.addEventListener('change', async () => {
+    const files = [...inp.files].filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
+    const label = inp.closest('label');
+    label.classList.add('carregando');
+    let novas = [];
+    try {
+      for (const [i, f] of files.entries()) {
+        label.lastChild.textContent = ` Enviando ${i + 1}/${files.length}…`;
+        const img = await comprimir(f);
+        const id = await DB.salvarFoto(o.id, inp.dataset.etapa, img, state.user.nome);
+        novas.push({ id, etapa: inp.dataset.etapa, em: new Date().toISOString() });
+      }
+      const atual = DB.get('os', o.id) || o;
+      await DB.upd('os', o.id, { fotos: [...(atual.fotos || []), ...novas] });
+      toast(`${novas.length} foto(s) adicionada(s).`);
+    } catch (e) {
+      console.error(e);
+      if (novas.length) { const atual = DB.get('os', o.id) || o; await DB.upd('os', o.id, { fotos: [...(atual.fotos || []), ...novas] }).catch(() => {}); }
+      toast('Não foi possível enviar alguma foto.', 'err');
+    }
+  }));
+  body.onclick = async (e) => {
+    const del = e.target.closest('[data-del]');
+    if (del) {
+      e.stopPropagation();
+      if (!(await confirmar('Excluir esta foto?'))) return;
+      const atual = DB.get('os', o.id) || o;
+      await DB.upd('os', o.id, { fotos: (atual.fotos || []).filter((f) => f.id !== del.dataset.del) });
+      await DB.apagarFoto(del.dataset.del).catch(() => {});
+      toast('Foto excluída.');
+      return;
+    }
+    const img = e.target.closest('img[data-foto]');
+    if (img?.src) { const f = (o.fotos || []).find((x) => x.id === img.dataset.foto); abrirFoto(img.src, `${ETAPAS_FOTO.find(([k]) => k === f?.etapa)?.[1] || ''} · OS #${o.numero}`); }
+  };
+}
+
+// ---------- Agradecimento na entrega ----------
+async function agradecerEntrega(o) {
+  const cli = DB.get('clientes', o.clienteId) || {};
+  const fone = cli.telefone || o.clienteTelefone;
+  const t = await tokenDoCliente(o.clienteId).catch(() => null);
+  const url = t ? linkPortal(t) : '';
+  const emp = state.empresa?.nome_fantasia || 'Patrick Fernando Tecnologia';
+  const nome = String(o.clienteNome || '').split(' ')[0];
+  const msg = [
+    `Olá, ${nome}! Seu ${o.equipamento}${o.marcaModelo ? ' ' + o.marcaModelo : ''} foi entregue. ✅`,
+    ``,
+    `Muito obrigado por escolher a *${emp}*! Foi um prazer cuidar do seu equipamento. 🙏`,
+    url ? `\nPor este link você acompanha sua OS #${o.numero}, vê o laudo, as fotos e a garantia de ${o.garantia_dias || 0} dias:\n${url}` : '',
+    ``, `Qualquer coisa, é só chamar por aqui.`,
+  ].filter((x) => x !== null).join('\n');
+  const wa = waLink(fone, msg);
+  modal({
+    title: 'Equipamento entregue 🎉',
+    body: `<p style="margin-top:0">Envie ao cliente um agradecimento com o link para acompanhar a OS:</p><textarea id="agMsg" rows="9">${esc(msg)}</textarea>
+      ${wa ? '' : '<p class="alert warn" style="margin-bottom:0">Este cliente não tem telefone cadastrado.</p>'}`,
+    foot: `<button class="btn" data-close>Agora não</button>${wa ? `<a class="btn btn-ok" id="agEnviar" target="_blank" rel="noopener" href="${esc(wa)}">${icon('comment')} Enviar no WhatsApp</a>` : ''}`,
+    onMount(el, close) {
+      const ta = el.querySelector('#agMsg'), a = el.querySelector('#agEnviar');
+      ta.addEventListener('input', () => { if (a) a.href = waLink(fone, ta.value); });
+      a?.addEventListener('click', () => setTimeout(close, 300));
+    },
   });
 }

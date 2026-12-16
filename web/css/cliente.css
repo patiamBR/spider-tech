@@ -75,3 +75,7 @@
   .p-steps::before { top: 14px; }
   .p-status { display: none; }
 }
+
+.p-fotos-etapa { margin-bottom: 10px; }
+.p-fotos-etapa small { display: block; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+.p-fotos-etapa .foto-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }

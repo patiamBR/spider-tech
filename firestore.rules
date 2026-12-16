@@ -25,6 +25,14 @@ service cloud.firestore {
       allow list: if false;
       allow write: if membro();
     }
+    // Fotos das OS: leitura pelo id (aleatório, aparece só na OS e no link do cliente); ninguém lista.
+    match /osFotos/{id} {
+      allow get: if true;
+      allow list: if membro();
+      allow create: if membro() && request.resource.data.img is string && request.resource.data.img.size() < 1000000;
+      allow update: if false;
+      allow delete: if membro();
+    }
     match /{col}/{id} {
       allow read, write: if membro() && col in ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas'];
     }

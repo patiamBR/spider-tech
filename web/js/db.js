@@ -94,3 +94,22 @@ export async function nextNumber(key) {
     return n;
   });
 }
+
+// ---------- Fotos da OS ----------
+// Cada foto é um documento em osFotos/{id} (imagem JPEG em base64, comprimida no aparelho).
+// A OS guarda só a lista [{id, etapa}]; a página do cliente lê as fotos pelo id (sem listar).
+const fotoCache = new Map();
+export async function lerFoto(id) {
+  if (fotoCache.has(id)) return fotoCache.get(id);
+  const s = await getDoc(doc(db, 'osFotos', id));
+  const url = s.exists() ? s.data().img : null;
+  if (url) fotoCache.set(id, url);
+  return url;
+}
+export async function salvarFoto(osId, etapa, img, por) {
+  const ref = doc(collection(db, 'osFotos'));
+  await setDoc(ref, { osId, etapa, img, por, criadoEm: serverTimestamp() });
+  fotoCache.set(ref.id, img);
+  return ref.id;
+}
+export const apagarFoto = (id) => { fotoCache.delete(id); return deleteDoc(doc(db, 'osFotos', id)); };
