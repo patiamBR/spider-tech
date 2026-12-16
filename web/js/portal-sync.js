@@ -27,7 +27,7 @@ function resumo(clienteId) {
   const oss = DB.all('os').filter((o) => o.clienteId === clienteId && o.status !== 'Cancelado').sort((a, b) => (b.numero || 0) - (a.numero || 0));
   return {
     cliente: (c.nome || '').split(' ')[0],
-    empresa: { nome: e.nome_fantasia || 'Spider Tech', whatsapp: e.whatsapp || '', telefone: e.telefone || '', endereco: [e.endereco, e.cidade && `${e.cidade}/${e.uf || ''}`].filter(Boolean).join(' — '), garantia: e.termo_garantia || '' },
+    empresa: { nome: e.nome_fantasia || 'Patrick Fernando Tecnologia', whatsapp: e.whatsapp || '', telefone: e.telefone || '', endereco: [e.endereco, e.cidade && `${e.cidade}/${e.uf || ''}`].filter(Boolean).join(' — '), garantia: e.termo_garantia || '' },
     os: oss.map((o) => ({
       numero: o.numero, status: o.status, equipamento: o.equipamento || '', modelo: o.marcaModelo || '', defeito: o.defeito || '', laudo: o.laudo || '',
       entrada: o.data_inicial || '', previsao: o.data_final || '', conclusao: o.data_conclusao || '', garantia_dias: o.garantia_dias || 0,

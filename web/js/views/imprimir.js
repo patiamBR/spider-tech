@@ -5,7 +5,7 @@ import { totaisOS } from './os.js';
 
 function cabecalho(titulo, sub) {
   const e = state.empresa || {};
-  return `<div class="doc-head"><div class="emp"><img src="/img/spider-logo.svg" alt=""><div><h2>${esc(e.nome_fantasia || 'Spider Tech')}</h2>
+  return `<div class="doc-head"><div class="emp"><img src="/img/spider-logo.svg" alt=""><div><h2>${esc(e.nome_fantasia || 'Patrick Fernando Tecnologia')}</h2>
     <div>${esc(e.razao_social || '')}${e.cnpj ? ' — CNPJ ' + esc(e.cnpj) : ''}</div>
     <div>${esc([e.endereco, e.cidade && `${e.cidade}/${e.uf || ''}`].filter(Boolean).join(' — '))}</div>
     <div>${esc([e.telefone && 'Tel. ' + fmtPhone(e.telefone), e.whatsapp && 'WhatsApp ' + fmtPhone(e.whatsapp), e.email].filter(Boolean).join(' · '))}</div></div></div>
@@ -39,7 +39,7 @@ export function imprimirOS(o) {
       ${o.desconto ? `<tr><td colspan="3" style="text-align:right">Desconto</td><td>- ${money(o.desconto)}</td></tr>` : ''}
       <tr><td colspan="3" style="text-align:right"><b>Total</b></td><td><b>${money(t.total)}</b></td></tr></table>` : ''}
     <h4>Garantia (${o.garantia_dias || 0} dias)</h4><div class="box">${esc(e.termo_garantia || '')}</div>
-    <div class="sign"><div>${esc(o.clienteNome)}</div><div>${esc(e.nome_fantasia || 'Spider Tech')}</div></div>`);
+    <div class="sign"><div>${esc(o.clienteNome)}</div><div>${esc(e.nome_fantasia || 'Patrick Fernando Tecnologia')}</div></div>`);
 }
 
 export function imprimirVenda(v) {

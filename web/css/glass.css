@@ -228,3 +228,5 @@ input:focus, select:focus, textarea:focus { background: var(--glass-strong); bor
 [data-theme="dark"] .brand img, [data-theme="dark"] .p-brand img, [data-theme="dark"] .login-logo,
 [data-theme="dark"] .login-brand img, [data-theme="dark"] .boot img { filter: invert(1) hue-rotate(180deg) brightness(1.05); }
 .brand img { width: 38px; height: 44px; }
+.login-brand em { font-style: normal; font-weight: 500; color: var(--muted); }
+.brand strong { font-size: 15.5px; line-height: 1.15; }

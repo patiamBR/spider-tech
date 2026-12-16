@@ -202,7 +202,7 @@ export function mensagemOS(o) {
   const t = totaisOS(o);
   const linhas = (o.itens || []).map((i) => `• ${i.qtd}x ${i.nome} — ${money(i.qtd * i.preco)}`);
   return [
-    `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Aqui é da *${e.nome_fantasia || 'Spider Tech'}*.`,
+    `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Aqui é da *${e.nome_fantasia || 'Patrick Fernando Tecnologia'}*.`,
     ``, `*OS #${o.numero}* — ${o.equipamento}${o.marcaModelo ? ' ' + o.marcaModelo : ''}`, `Status: *${o.status}*`,
     o.laudo ? `\nLaudo: ${o.laudo}` : '',
     linhas.length ? `\n*Orçamento:*\n${linhas.join('\n')}${o.desconto ? `\nDesconto: -${money(o.desconto)}` : ''}\n*Total: ${money(t.total)}*` : '',
@@ -245,7 +245,7 @@ function drawDetalhe() {
       <div class="card"><div class="card-head"><h3>${icon('link')} Acompanhamento do cliente</h3></div><div class="card-body" style="display:grid;gap:10px">
         ${cli.portalToken ? `<p class="muted" style="margin:0">O cliente acompanha esta OS por este link, sem senha:</p>
           <div class="input-suffix"><input readonly id="plink" value="${esc(linkPortal(cli.portalToken))}"><button class="icon-btn" id="pcopy" title="Copiar link">${icon('copy')}</button></div>
-          <div class="actions">${waLink(fone) ? `<a class="btn btn-primary" style="flex:1" target="_blank" rel="noopener" href="${esc(waLink(fone, `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Acompanhe sua OS #${o.numero} (${o.equipamento}) na ${state.empresa?.nome_fantasia || 'Spider Tech'} por este link: ${linkPortal(cli.portalToken)}`))}">${icon('comment')} Enviar no WhatsApp</a>` : ''}
+          <div class="actions">${waLink(fone) ? `<a class="btn btn-primary" style="flex:1" target="_blank" rel="noopener" href="${esc(waLink(fone, `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Acompanhe sua OS #${o.numero} (${o.equipamento}) na ${state.empresa?.nome_fantasia || 'Patrick Fernando Tecnologia'} por este link: ${linkPortal(cli.portalToken)}`))}">${icon('comment')} Enviar no WhatsApp</a>` : ''}
           <a class="btn" target="_blank" rel="noopener" href="${esc(linkPortal(cli.portalToken))}" title="Ver como o cliente">${icon('eye')}</a></div>`
         : `<p class="muted" style="margin:0">Gere um link para o cliente acompanhar o andamento, o orçamento e o laudo pelo celular.</p>
           <button class="btn btn-primary" id="pgerar">${icon('link')} Gerar link de acompanhamento</button>`}
@@ -333,7 +333,7 @@ export async function compartilharPortal(clienteId, fone, titulo = 'Acompanhe se
   const url = linkPortal(t);
   try { await navigator.clipboard.writeText(url); } catch { /* sem permissão de cópia */ }
   const nome = String(DB.get('clientes', clienteId)?.nome || '').split(' ')[0];
-  const msg = `Olá${nome ? ', ' + nome : ''}! ${titulo} na ${state.empresa?.nome_fantasia || 'Spider Tech'} por este link: ${url}`;
+  const msg = `Olá${nome ? ', ' + nome : ''}! ${titulo} na ${state.empresa?.nome_fantasia || 'Patrick Fernando Tecnologia'} por este link: ${url}`;
   const wa = waLink(fone, msg);
   modal({
     title: 'Link de acompanhamento',

@@ -68,8 +68,8 @@ function cardOS(o, emp, aberta) {
 
 export function render(d) {
   const emp = d.empresa || {};
-  document.getElementById('pEmpresa').textContent = emp.nome || 'Spider Tech';
-  document.title = `Acompanhe seu serviço — ${emp.nome || 'Spider Tech'}`;
+  document.getElementById('pEmpresa').textContent = emp.nome || 'Patrick Fernando Tecnologia';
+  document.title = `Acompanhe seu serviço — ${emp.nome || 'Patrick Fernando Tecnologia'}`;
   const falar = waLink(emp.whatsapp || emp.telefone, 'Olá! Vim pelo link de acompanhamento.');
   const fb = document.getElementById('pFalar');
   if (falar) { fb.href = falar; fb.classList.remove('hidden'); }

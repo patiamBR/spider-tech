@@ -62,7 +62,7 @@ function render() {
   current = { route, view };
   view.mount(el, params);
   drawNav();
-  document.title = `${view.title || 'Painel'} · Spider Tech`;
+  document.title = `${view.title || 'Painel'} · Patrick Fernando Tecnologia`;
   $('#shell').classList.remove('menu-open');
   window.scrollTo(0, 0);
 }
@@ -77,7 +77,6 @@ DB.onChange((name) => {
 function applyEmpresa() {
   const e = DB.get('config', 'empresa') || {};
   state.empresa = e;
-  $('#brandNome').textContent = e.nome_fantasia || 'Spider Tech';
 }
 
 // ---------- Busca global ----------
