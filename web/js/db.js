@@ -49,10 +49,17 @@ export async function criarLogin(email, senha) {
 const caches = {};
 const listeners = new Set();
 export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+// Junta os avisos de 40 ms e entrega um por coleção (antes só a última coleção era avisada,
+// e telas que esperavam outra ficavam em "Carregando…" ao recarregar a página)
 let notifyTimer;
+const pendentes = new Set();
 const notify = (name) => {
+  pendentes.add(name);
   clearTimeout(notifyTimer);
-  notifyTimer = setTimeout(() => listeners.forEach((fn) => fn(name)), 40);
+  notifyTimer = setTimeout(() => {
+    const nomes = [...pendentes]; pendentes.clear();
+    for (const n of nomes) listeners.forEach((fn) => fn(n));
+  }, 40);
 };
 
 export const COLS = ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'usuarios', 'config', 'contasClientes', 'respostas'];
