@@ -2,7 +2,7 @@
 
 Sistema para assistência técnica: ordens de serviço, clientes, produtos e estoque, serviços, PDV, vendas, financeiro, atendimento (quadro do WhatsApp), relatórios e configurações.
 
-**No ar:** https://spidertech.web.app
+**No ar:** https://patrickfernando.web.app
 
 ## Estrutura
 
