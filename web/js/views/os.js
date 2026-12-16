@@ -242,6 +242,14 @@ function drawDetalhe() {
       <div class="card"><div class="card-head"><h3>${icon('user')} Cliente</h3></div><div class="card-body"><dl class="dl">
         <dt>Nome</dt><dd><a href="#/clientes/${o.clienteId}">${esc(o.clienteNome)}</a></dd><dt>Telefone</dt><dd class="mono">${esc(fmtPhone(fone) || '—')}</dd>
         ${cli.documento ? `<dt>CPF/CNPJ</dt><dd>${esc(cli.documento)}</dd>` : ''}</dl></div></div>
+      <div class="card"><div class="card-head"><h3>${icon('link')} Acompanhamento do cliente</h3></div><div class="card-body" style="display:grid;gap:10px">
+        ${cli.portalToken ? `<p class="muted" style="margin:0">O cliente acompanha esta OS por este link, sem senha:</p>
+          <div class="input-suffix"><input readonly id="plink" value="${esc(linkPortal(cli.portalToken))}"><button class="icon-btn" id="pcopy" title="Copiar link">${icon('copy')}</button></div>
+          <div class="actions">${waLink(fone) ? `<a class="btn btn-primary" style="flex:1" target="_blank" rel="noopener" href="${esc(waLink(fone, `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Acompanhe sua OS #${o.numero} (${o.equipamento}) na ${state.empresa?.nome_fantasia || 'Spider Tech'} por este link: ${linkPortal(cli.portalToken)}`))}">${icon('comment')} Enviar no WhatsApp</a>` : ''}
+          <a class="btn" target="_blank" rel="noopener" href="${esc(linkPortal(cli.portalToken))}" title="Ver como o cliente">${icon('eye')}</a></div>`
+        : `<p class="muted" style="margin:0">Gere um link para o cliente acompanhar o andamento, o orçamento e o laudo pelo celular.</p>
+          <button class="btn btn-primary" id="pgerar">${icon('link')} Gerar link de acompanhamento</button>`}
+      </div></div>
       <div class="card"><div class="card-head"><h3>${icon('calculator')} Valores</h3></div>
         <div class="totals" style="border-radius:0 0 var(--radius) var(--radius);border-top:0">
           <div><span>Produtos</span><span class="mono">${money(t.produtos)}</span></div><div><span>Serviços</span><span class="mono">${money(t.servicos)}</span></div>
@@ -255,6 +263,11 @@ function drawDetalhe() {
   el.querySelector('#edit').onclick = () => abrirFormOS(o);
   el.querySelector('#print').onclick = () => imprimirOS(o);
   el.querySelector('#portal').onclick = () => compartilharPortal(o.clienteId, fone, `Acompanhe sua OS #${o.numero}`);
+  el.querySelector('#pgerar')?.addEventListener('click', () => compartilharPortal(o.clienteId, fone, `Acompanhe sua OS #${o.numero}`));
+  el.querySelector('#pcopy')?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(el.querySelector('#plink').value); toast('Link copiado.'); }
+    catch { el.querySelector('#plink').select(); toast('Selecione e copie o link.', 'info'); }
+  });
   el.querySelector('#fat')?.addEventListener('click', () => faturar(o));
   el.querySelector('#desc').onclick = () => {
     const m = modal({ title: 'Desconto', body: `<label class="field"><span>Valor do desconto</span><div class="input-prefix"><span>R$</span><input id="dv" inputmode="decimal" value="${String(o.desconto || 0).replace('.', ',')}"></div></label>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Aplicar</button>` });

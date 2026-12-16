@@ -214,3 +214,19 @@ DB.onAuth(async (user) => {
 
 window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); });
 export { modal };
+
+// Aviso de versão nova: compara web/versao.json ao abrir e quando a aba volta ao foco.
+let versaoAtual = null, avisado = false;
+async function checarVersao() {
+  try {
+    const v = (await (await fetch('/versao.json', { cache: 'no-store' })).json()).v;
+    if (versaoAtual === null) versaoAtual = v;
+    else if (v !== versaoAtual && !avisado) {
+      avisado = true;
+      toast('Nova versão do sistema disponível.', 'info', { label: 'Atualizar', run: () => location.reload() });
+    }
+  } catch { /* sem internet */ }
+}
+checarVersao();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checarVersao(); });
+setInterval(checarVersao, 5 * 60 * 1000);
