@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Patrick Fernando Tecnologia — Sistema</title>
+  <meta name="theme-color" content="#c9ced6">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="/img/spider-logo.svg">
+  <link rel="icon" type="image/png" sizes="512x512" href="/img/spider-logo-512.png">
+  <link rel="apple-touch-icon" href="/img/spider-logo-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+  <link href="/css/glass.css" rel="stylesheet">
+  <script>
+    (function () { var t = localStorage.getItem('st-tema'); if (t) document.documentElement.dataset.theme = t; })();
+  </script>
+</head>
+<body>
+  <div id="boot" class="boot"><img src="/img/spider-logo.svg" alt=""><div class="spinner"></div></div>
+
+  <!-- Login -->
+  <section id="login" class="login hidden">
+    <div class="login-art">
+      <div class="login-brand"><img src="/img/spider-logo.svg" alt=""><span>Patrick Fernando <em>Tecnologia</em></span></div>
+      <h1>Assistência técnica<br>organizada de ponta a ponta.</h1>
+      <p>Ordens de serviço, clientes, estoque, vendas e financeiro em um só lugar.</p>
+      <ul>
+        <li><i class="fa-solid fa-screwdriver-wrench"></i> Ordens de serviço com orçamento e impressão</li>
+        <li><i class="fa-solid fa-cash-register"></i> PDV com baixa de estoque automática</li>
+        <li><i class="fa-solid fa-chart-line"></i> Financeiro e relatórios em tempo real</li>
+      </ul>
+    </div>
+    <div class="login-panel">
+      <form id="loginForm" class="login-card" novalidate>
+        <img class="login-logo" src="/img/spider-logo.svg" alt="">
+        <h2>Entrar</h2>
+        <p class="muted">Use seu e-mail e senha de acesso.</p>
+        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+        <label class="field"><span>Senha</span>
+          <div class="input-suffix"><input name="senha" type="password" autocomplete="current-password" required>
+            <button type="button" class="icon-btn" id="verSenha" aria-label="Mostrar senha"><i class="fa-regular fa-eye"></i></button></div>
+        </label>
+        <div id="loginErro" class="alert hidden"></div>
+        <button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-arrow-right-to-bracket"></i> Entrar</button>
+        <button class="link-btn" type="button" id="esqueci">Esqueci minha senha</button>
+        <a class="c-link-area" href="/minha-conta"><i class="fa-solid fa-user"></i> É cliente? Acesse sua área</a>
+      </form>
+    </div>
+  </section>
+
+  <!-- Aplicativo -->
+  <div id="shell" class="shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand"><img src="/img/spider-logo.svg" alt=""><div><strong>Patrick Fernando</strong><small>Tecnologia</small></div></div>
+      <nav id="nav"></nav>
+      <div class="side-foot">
+        <button class="side-user" id="userBtn"><span class="avatar" id="userAvatar">?</span><span><strong id="userNome">—</strong><small id="userCargo"></small></span></button>
+      </div>
+    </aside>
+    <div class="side-back" id="sideBack"></div>
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn only-mobile" id="menuBtn" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+        <div class="search-global">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input id="buscaGlobal" placeholder="Buscar cliente, OS, produto… (Ctrl+K)" autocomplete="off">
+          <div id="buscaRes" class="search-res hidden"></div>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-primary" id="novaOsTop"><i class="fa-solid fa-plus"></i><span class="hide-sm"> Nova OS</span></button>
+          <button class="icon-btn" id="temaBtn" title="Tema claro/escuro"><i class="fa-solid fa-circle-half-stroke"></i></button>
+          <button class="icon-btn" id="sairBtn" title="Sair"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+        </div>
+      </header>
+      <div id="view" class="view"></div>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="print" class="print-area"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

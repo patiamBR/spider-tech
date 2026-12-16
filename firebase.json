@@ -21,7 +21,7 @@
         },
         {
           "source": "**",
-          "destination": "/index.html"
+          "destination": "/sistema.html"
         }
       ],
       "headers": [
@@ -39,10 +39,6 @@
             {
               "key": "Referrer-Policy",
               "value": "strict-origin-when-cross-origin"
-            },
-            {
-              "key": "X-Robots-Tag",
-              "value": "noindex, nofollow"
             }
           ]
         },
@@ -61,6 +57,15 @@
             {
               "key": "Cache-Control",
               "value": "public, max-age=604800"
+            }
+          ]
+        },
+        {
+          "source": "/@(login|painel|os|clientes|produtos|servicos|pdv|vendas|financeiro|atendimento|relatorios|configuracoes|minha-conta|c|acompanhe)/**",
+          "headers": [
+            {
+              "key": "X-Robots-Tag",
+              "value": "noindex, nofollow"
             }
           ]
         }

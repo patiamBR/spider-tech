@@ -15,12 +15,12 @@ import { abrirFormOS } from './views/os.js';
 import { iniciarSyncPortal } from './portal-sync.js';
 
 const ROUTES = {
-  '': dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, atendimento, relatorios, configuracoes,
+  painel: dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, atendimento, relatorios, configuracoes,
 };
 
 const NAV = [
   ['Visão geral'],
-  ['', 'gauge-high', 'Painel'],
+  ['painel', 'gauge-high', 'Painel'],
   ['Operação'],
   ['os', 'screwdriver-wrench', 'Ordens de serviço', () => DB.all('os').filter((o) => !['Finalizado', 'Entregue', 'Cancelado'].includes(o.status)).length],
   ['atendimento', 'comments', 'Atendimento'],
@@ -41,7 +41,7 @@ let current = null; // { route, view }
 function parseHash() {
   const h = location.pathname.replace(/^\/+|\/+$/g, '');
   const [route, ...rest] = h.split('/');
-  return { route: ROUTES[route] ? route : '', params: rest.map(decodeURIComponent) };
+  return { route: ROUTES[route] ? route : 'painel', params: rest.map(decodeURIComponent) };
 }
 
 function drawNav() {
@@ -205,6 +205,11 @@ async function enter(user) {
     DB.startSync((name, e) => { console.error(name, e); if (e.code === 'permission-denied') toast('Sem permissão para acessar os dados.', 'err'); });
     iniciarSyncPortal();
   }
+  // Depois do login, volta para onde a pessoa queria ir (ou o painel)
+  if (/^\/(login)?\/?$/.test(location.pathname)) {
+    const ir = new URLSearchParams(location.search).get('ir');
+    history.replaceState(null, '', ir && /^\/[a-z]/.test(ir) && !ir.startsWith('//') ? ir : '/painel');
+  }
   $('#login').classList.add('hidden');
   $('#shell').classList.remove('hidden');
   applyEmpresa();
@@ -221,6 +226,11 @@ DB.onAuth(async (user) => {
     if (started) { location.reload(); return; }
     $('#shell').classList.add('hidden');
     $('#login').classList.remove('hidden');
+    // O login fica sempre em /login; guarda o endereço pedido para voltar depois
+    if (location.pathname !== '/login') {
+      const ir = location.pathname + location.search;
+      history.replaceState(null, '', ir === '/' || ir === '/painel' ? '/login' : '/login?ir=' + encodeURIComponent(ir));
+    }
   }
 });
 

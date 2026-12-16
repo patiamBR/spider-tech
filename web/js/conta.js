@@ -115,7 +115,7 @@ onAuthStateChanged(auth, async (user) => {
   pararConta = onSnapshot(ref, (s) => {
     if (!s.exists()) {
       main.innerHTML = `<div class="card p-empty"><i class="fa-solid fa-user-gear"></i><h2>Esta não é uma conta de cliente</h2>
-        <p>Você entrou com um acesso da equipe. <a href="/">Abrir o sistema</a> ou saia para entrar como cliente.</p></div>`;
+        <p>Você entrou com um acesso da equipe. <a href="/painel">Abrir o sistema</a> ou saia para entrar como cliente.</p></div>`;
       document.getElementById('cUser').classList.remove('hidden');
       document.getElementById('cNome').textContent = user.email;
       return;

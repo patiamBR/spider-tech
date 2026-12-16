@@ -1,87 +1,136 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Patrick Fernando Tecnologia — Sistema</title>
-  <meta name="theme-color" content="#c9ced6">
-  <meta name="robots" content="noindex, nofollow">
+  <title>Patrick Fernando Tecnologia — Manutenção e informática em Campo Grande</title>
+  <meta name="description" content="Manutenção de computadores e notebooks em Campo Grande – MS. Orçamento pelo WhatsApp, acompanhamento do serviço pela internet e garantia de 90 dias.">
+  <meta name="theme-color" content="#111318">
+  <meta property="og:title" content="Patrick Fernando Tecnologia">
+  <meta property="og:description" content="Manutenção de computadores e notebooks em Campo Grande – MS. Acompanhe seu serviço pela internet.">
+  <meta property="og:image" content="https://patrickfernando.web.app/img/spider-logo-512.png">
+  <meta property="og:type" content="website">
   <link rel="icon" type="image/svg+xml" href="/img/spider-logo.svg">
-  <link rel="icon" type="image/png" sizes="512x512" href="/img/spider-logo-512.png">
   <link rel="apple-touch-icon" href="/img/spider-logo-512.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-  <link href="/css/app.css" rel="stylesheet">
-  <link href="/css/glass.css" rel="stylesheet">
   <script>
-    (function () { var t = localStorage.getItem('st-tema'); if (t) document.documentElement.dataset.theme = t; })();
+    // Endereços antigos do sistema (/#/os/12) continuam funcionando
+    if (location.hash.startsWith('#/')) location.replace(location.hash.slice(1));
   </script>
+  <link href="/css/site.css" rel="stylesheet">
 </head>
 <body>
-  <div id="boot" class="boot"><img src="/img/spider-logo.svg" alt=""><div class="spinner"></div></div>
-
-  <!-- Login -->
-  <section id="login" class="login hidden">
-    <div class="login-art">
-      <div class="login-brand"><img src="/img/spider-logo.svg" alt=""><span>Patrick Fernando <em>Tecnologia</em></span></div>
-      <h1>Assistência técnica<br>organizada de ponta a ponta.</h1>
-      <p>Ordens de serviço, clientes, estoque, vendas e financeiro em um só lugar.</p>
-      <ul>
-        <li><i class="fa-solid fa-screwdriver-wrench"></i> Ordens de serviço com orçamento e impressão</li>
-        <li><i class="fa-solid fa-cash-register"></i> PDV com baixa de estoque automática</li>
-        <li><i class="fa-solid fa-chart-line"></i> Financeiro e relatórios em tempo real</li>
-      </ul>
-    </div>
-    <div class="login-panel">
-      <form id="loginForm" class="login-card" novalidate>
-        <img class="login-logo" src="/img/spider-logo.svg" alt="">
-        <h2>Entrar</h2>
-        <p class="muted">Use seu e-mail e senha de acesso.</p>
-        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
-        <label class="field"><span>Senha</span>
-          <div class="input-suffix"><input name="senha" type="password" autocomplete="current-password" required>
-            <button type="button" class="icon-btn" id="verSenha" aria-label="Mostrar senha"><i class="fa-regular fa-eye"></i></button></div>
-        </label>
-        <div id="loginErro" class="alert hidden"></div>
-        <button class="btn btn-primary btn-block" type="submit"><i class="fa-solid fa-arrow-right-to-bracket"></i> Entrar</button>
-        <button class="link-btn" type="button" id="esqueci">Esqueci minha senha</button>
-        <a class="c-link-area" href="/minha-conta"><i class="fa-solid fa-user"></i> É cliente? Acesse sua área</a>
-      </form>
-    </div>
-  </section>
-
-  <!-- Aplicativo -->
-  <div id="shell" class="shell hidden">
-    <aside id="sidebar" class="sidebar">
-      <div class="brand"><img src="/img/spider-logo.svg" alt=""><div><strong>Patrick Fernando</strong><small>Tecnologia</small></div></div>
-      <nav id="nav"></nav>
-      <div class="side-foot">
-        <button class="side-user" id="userBtn"><span class="avatar" id="userAvatar">?</span><span><strong id="userNome">—</strong><small id="userCargo"></small></span></button>
+  <header class="topo">
+    <div class="wrap topo-in">
+      <a class="marca" href="/" aria-label="Patrick Fernando Tecnologia — início">
+        <img src="/img/spider-logo.svg" alt="" class="marca-logo inv">
+        <span><strong>Patrick Fernando</strong><em>Tecnologia</em></span>
+      </a>
+      <nav class="menu" aria-label="Seções">
+        <a href="#servicos">Serviços</a>
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#contato">Contato</a>
+      </nav>
+      <div class="topo-acoes">
+        <a class="btn btn-ghost" href="/minha-conta"><i class="fa-solid fa-user"></i><span>Área do cliente</span></a>
+        <a class="btn btn-ghost so-desk" href="/login"><i class="fa-solid fa-lock"></i><span>Equipe</span></a>
       </div>
-    </aside>
-    <div class="side-back" id="sideBack"></div>
-    <main class="main">
-      <header class="topbar">
-        <button class="icon-btn only-mobile" id="menuBtn" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
-        <div class="search-global">
-          <i class="fa-solid fa-magnifying-glass"></i>
-          <input id="buscaGlobal" placeholder="Buscar cliente, OS, produto… (Ctrl+K)" autocomplete="off">
-          <div id="buscaRes" class="search-res hidden"></div>
-        </div>
-        <div class="top-actions">
-          <button class="btn btn-primary" id="novaOsTop"><i class="fa-solid fa-plus"></i><span class="hide-sm"> Nova OS</span></button>
-          <button class="icon-btn" id="temaBtn" title="Tema claro/escuro"><i class="fa-solid fa-circle-half-stroke"></i></button>
-          <button class="icon-btn" id="sairBtn" title="Sair"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
-        </div>
-      </header>
-      <div id="view" class="view"></div>
-    </main>
-  </div>
+    </div>
+  </header>
 
-  <div id="toasts" class="toasts" aria-live="polite"></div>
-  <div id="print" class="print-area"></div>
-  <script type="module" src="/js/app.js"></script>
+  <main>
+    <section class="hero">
+      <div class="wrap hero-in">
+        <div class="hero-txt">
+          <p class="selo"><i class="fa-solid fa-location-dot"></i> Campo Grande – MS</p>
+          <h1>Seu computador em boas mãos, <span>do diagnóstico à entrega.</span></h1>
+          <p class="lead">Manutenção de computadores e notebooks com orçamento claro, fotos do equipamento em cada etapa e acompanhamento do serviço pelo celular.</p>
+          <div class="hero-cta">
+            <a class="btn btn-brand btn-lg" href="https://wa.me/5567996651458?text=Ol%C3%A1!%20Gostaria%20de%20um%20or%C3%A7amento." target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Pedir orçamento</a>
+            <a class="btn btn-line btn-lg" href="/minha-conta"><i class="fa-solid fa-magnifying-glass"></i> Acompanhar meu serviço</a>
+          </div>
+          <ul class="garantias">
+            <li><i class="fa-solid fa-shield-halved"></i> Garantia de 90 dias</li>
+            <li><i class="fa-solid fa-camera"></i> Fotos na chegada e na entrega</li>
+            <li><i class="fa-solid fa-mobile-screen"></i> Andamento pela internet</li>
+          </ul>
+        </div>
+        <div class="hero-arte" aria-hidden="true">
+          <div class="anel a1"></div><div class="anel a2"></div><div class="anel a3"></div>
+          <img src="/img/spider-logo.svg" alt="" class="inv">
+        </div>
+      </div>
+    </section>
+
+    <section id="servicos" class="secao">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="sobre">Serviços</p>
+          <h2>O que fazemos</h2>
+        </div>
+        <div class="cards">
+          <article class="card"><i class="fa-solid fa-laptop-medical"></i><h3>Manutenção de notebooks</h3><p>Diagnóstico, reparo e troca de peças como tela, teclado, bateria e carregador.</p></article>
+          <article class="card"><i class="fa-solid fa-desktop"></i><h3>Computadores</h3><p>Conserto, limpeza interna, troca de pasta térmica e montagem de máquinas.</p></article>
+          <article class="card"><i class="fa-solid fa-gauge-high"></i><h3>Upgrade e desempenho</h3><p>SSD, memória e ajustes para o equipamento voltar a ficar rápido.</p></article>
+          <article class="card"><i class="fa-brands fa-windows"></i><h3>Formatação e sistema</h3><p>Instalação do sistema e dos programas, com backup dos seus arquivos.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="como-funciona" class="secao secao-alt">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="sobre">Transparência</p>
+          <h2>Como funciona</h2>
+        </div>
+        <ol class="passos">
+          <li><span>1</span><h3>Você traz o equipamento</h3><p>Abrimos a ordem de serviço, fotografamos o aparelho e você recebe o link de acompanhamento no WhatsApp.</p></li>
+          <li><span>2</span><h3>Análise e orçamento</h3><p>Avaliamos o defeito e enviamos o valor. Você aprova antes de qualquer serviço.</p></li>
+          <li><span>3</span><h3>Execução</h3><p>Você acompanha cada etapa pelo celular, com fotos e o status atualizado.</p></li>
+          <li><span>4</span><h3>Entrega com garantia</h3><p>Equipamento testado, fotografado na saída e com 90 dias de garantia no serviço.</p></li>
+        </ol>
+        <p class="nota"><i class="fa-solid fa-circle-info"></i> Se o orçamento não for aprovado, é cobrada uma taxa de análise de R$ 50,00.</p>
+      </div>
+    </section>
+
+    <section class="secao">
+      <div class="wrap">
+        <div class="faixa">
+          <div>
+            <h2>Já deixou seu equipamento com a gente?</h2>
+            <p>Entre na área do cliente para ver o andamento, as fotos, o orçamento e o histórico das suas compras.</p>
+          </div>
+          <a class="btn btn-brand btn-lg" href="/minha-conta"><i class="fa-solid fa-user"></i> Área do cliente</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="contato" class="secao secao-alt">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="sobre">Contato</p>
+          <h2>Fale com a gente</h2>
+        </div>
+        <div class="contatos">
+          <a class="contato" href="https://wa.me/5567996651458" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i><div><small>WhatsApp</small><strong>(67) 99665-1458</strong></div></a>
+          <a class="contato" href="tel:+5567996651458"><i class="fa-solid fa-phone"></i><div><small>Telefone</small><strong>(67) 99665-1458</strong></div></a>
+          <div class="contato"><i class="fa-solid fa-location-dot"></i><div><small>Atendimento</small><strong>Campo Grande – MS</strong></div></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="wrap rodape-in">
+      <span>© <span id="ano">2026</span> Patrick Fernando Tecnologia</span>
+      <span class="rodape-links"><a href="/minha-conta">Área do cliente</a><a href="/login">Acesso da equipe</a></span>
+    </div>
+  </footer>
+
+  <a class="wa-flutuante" href="https://wa.me/5567996651458" target="_blank" rel="noopener" aria-label="Conversar no WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+  <script>document.getElementById('ano').textContent = new Date().getFullYear();</script>
 </body>
 </html>
