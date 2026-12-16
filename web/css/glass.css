@@ -222,3 +222,9 @@ input:focus, select:focus, textarea:focus { background: var(--glass-strong); bor
   .page-head h1 { font-size: 28px; }
   .login-card { padding: 26px; }
 }
+
+/* Logo em vetor: no tema escuro a aranha fica clara e a marca continua vermelha */
+.brand img, .p-brand img, .login-logo, .login-brand img, .boot img { object-fit: contain; }
+[data-theme="dark"] .brand img, [data-theme="dark"] .p-brand img, [data-theme="dark"] .login-logo,
+[data-theme="dark"] .login-brand img, [data-theme="dark"] .boot img { filter: invert(1) hue-rotate(180deg) brightness(1.05); }
+.brand img { width: 38px; height: 44px; }
