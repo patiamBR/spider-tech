@@ -12,6 +12,7 @@ import atendimento from './views/atendimento.js';
 import relatorios from './views/relatorios.js';
 import configuracoes, { abrirMinhaConta } from './views/configuracoes.js';
 import { abrirFormOS } from './views/os.js';
+import { iniciarSyncPortal } from './portal-sync.js';
 
 const ROUTES = {
   '': dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, atendimento, relatorios, configuracoes,
@@ -190,6 +191,7 @@ async function enter(user) {
   if (!started) {
     started = true;
     DB.startSync((name, e) => { console.error(name, e); if (e.code === 'permission-denied') toast('Sem permissão para acessar os dados.', 'err'); });
+    iniciarSyncPortal();
   }
   $('#login').classList.add('hidden');
   $('#shell').classList.remove('hidden');

@@ -19,6 +19,12 @@ service cloud.firestore {
       allow read: if membro();
       allow write: if admin() || (membro() && id == 'contadores');
     }
+    // Página do cliente: qualquer um com o link (token secreto) lê aquele documento; ninguém lista.
+    match /portal/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if membro();
+    }
     match /{col}/{id} {
       allow read, write: if membro() && col in ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas'];
     }

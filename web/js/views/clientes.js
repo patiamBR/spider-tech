@@ -2,7 +2,7 @@ import * as DB from '../db.js';
 import { esc, icon, norm, fmtPhone, digits, waLink, formModal, paginate, pager, empty, badge, money, fmtDate, toast } from '../ui.js';
 import { removerComDesfazer, statusBadge } from '../state.js';
 import { iniciais } from './common.js';
-import { abrirFormOS } from './os.js';
+import { abrirFormOS, compartilharPortal } from './os.js';
 
 const TIPOS = ['Cliente', 'Fornecedor', 'Cliente Bloqueado'];
 const UFS = ['', 'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
@@ -133,6 +133,7 @@ function drawDetalhe() {
       <div><h1>${esc(c.nome)}</h1><p>Cliente #${c.codigo || c.id} ${c.tipo && c.tipo !== 'Cliente' ? '· ' + badge(c.tipo, c.tipo === 'Fornecedor' ? 'info' : 'err') : ''}</p></div></div>
     <div class="actions">
       ${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">${icon('comment')} WhatsApp</a>` : ''}
+      <button class="btn" id="portal">${icon('link')} Link do cliente</button>
       <button class="btn" id="edit">${icon('pen')} Editar</button>
       <button class="btn btn-primary" id="nova">${icon('plus')} Nova OS</button>
     </div>
@@ -156,6 +157,7 @@ function drawDetalhe() {
     </div>
   </div>`;
   el.querySelector('#edit').onclick = () => abrirFormCliente(c);
+  el.querySelector('#portal').onclick = () => compartilharPortal(c.id, c.telefone);
   el.querySelector('#nova').onclick = () => abrirFormOS(null, c);
   el.querySelectorAll('[data-href]').forEach((tr) => (tr.onclick = () => (location.hash = tr.dataset.href)));
 }

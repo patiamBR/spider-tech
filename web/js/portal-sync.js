@@ -1,0 +1,66 @@
+// Mantém o "portal do cliente" atualizado: para cada cliente com OS, grava em portal/{token}
+// uma cópia só com o que o cliente pode ver. O token secreto fica no cadastro do cliente.
+import * as DB from './db.js';
+import { state } from './state.js';
+
+export function novoToken() {
+  const b = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+export const linkPortal = (token) => `${location.origin}/c/${token}`;
+
+// Garante que o cliente tenha token; devolve o token.
+export async function tokenDoCliente(clienteId) {
+  const c = DB.get('clientes', clienteId);
+  if (!c) return null;
+  if (c.portalToken) return c.portalToken;
+  const t = novoToken();
+  await DB.upd('clientes', clienteId, { portalToken: t });
+  await publicar(clienteId, t);
+  return t;
+}
+
+function resumo(clienteId) {
+  const c = DB.get('clientes', clienteId) || {};
+  const e = state.empresa || DB.get('config', 'empresa') || {};
+  const oss = DB.all('os').filter((o) => o.clienteId === clienteId && o.status !== 'Cancelado').sort((a, b) => (b.numero || 0) - (a.numero || 0));
+  return {
+    cliente: (c.nome || '').split(' ')[0],
+    empresa: { nome: e.nome_fantasia || 'Spider Tech', whatsapp: e.whatsapp || '', telefone: e.telefone || '', endereco: [e.endereco, e.cidade && `${e.cidade}/${e.uf || ''}`].filter(Boolean).join(' — '), garantia: e.termo_garantia || '' },
+    os: oss.map((o) => ({
+      numero: o.numero, status: o.status, equipamento: o.equipamento || '', modelo: o.marcaModelo || '', defeito: o.defeito || '', laudo: o.laudo || '',
+      entrada: o.data_inicial || '', previsao: o.data_final || '', conclusao: o.data_conclusao || '', garantia_dias: o.garantia_dias || 0,
+      itens: (o.itens || []).map((i) => ({ nome: i.nome, qtd: i.qtd, preco: i.preco })), desconto: o.desconto || 0, total: o.total || 0,
+      etapas: (o.historico || []).filter((h) => /^Status|^OS aberta/.test(h.txt)).map((h) => ({ em: h.em, txt: h.txt.replace(/^Status: .* → /, '').replace(/^OS aberta \((.*)\)$/, '$1') })),
+    })),
+  };
+}
+
+async function publicar(clienteId, token) {
+  await DB.put('portal', token, resumo(clienteId));
+}
+
+// Observa mudanças e republica só o que mudou (guarda uma assinatura por cliente).
+const assin = new Map(JSON.parse(localStorage.getItem('st-portal') || '[]'));
+let timer;
+export function iniciarSyncPortal() {
+  DB.onChange((name) => {
+    if (!['os', 'clientes', 'config'].includes(name)) return;
+    clearTimeout(timer);
+    timer = setTimeout(sincronizar, 1500);
+  });
+}
+async function sincronizar() {
+  if (!DB.ready('os') || !DB.ready('clientes')) return;
+  const ids = new Set(DB.all('os').map((o) => o.clienteId));
+  for (const id of ids) {
+    const c = DB.get('clientes', id);
+    if (!c?.portalToken) continue; // só quem já recebeu link
+    const r = resumo(id);
+    const s = JSON.stringify(r);
+    if (assin.get(c.portalToken) === s) continue;
+    try { await DB.put('portal', c.portalToken, r); assin.set(c.portalToken, s); } catch (e) { console.error('portal', e); }
+  }
+  localStorage.setItem('st-portal', JSON.stringify([...assin].slice(-300)));
+}

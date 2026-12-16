@@ -4,6 +4,7 @@ import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, te
 import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 import { abrirFormCliente } from './clientes.js';
 import { imprimirOS } from './imprimir.js';
+import { tokenDoCliente, linkPortal } from '../portal-sync.js';
 
 const EQUIPAMENTOS = ['Notebook', 'Computador Desktop', 'Smartphone', 'Tablet', 'Impressora', 'Monitor', 'Console', 'Outro'];
 const addDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -207,6 +208,7 @@ export function mensagemOS(o) {
     linhas.length ? `\n*Orçamento:*\n${linhas.join('\n')}${o.desconto ? `\nDesconto: -${money(o.desconto)}` : ''}\n*Total: ${money(t.total)}*` : '',
     o.status === 'Aguardando Aprovação' ? '\nPodemos seguir com o serviço? Responda *SIM* para aprovar.' : '',
     ['Finalizado'].includes(o.status) ? '\nSeu equipamento está pronto para retirada! 🎉' : '',
+    DB.get('clientes', o.clienteId)?.portalToken ? `\nAcompanhe sua OS: ${linkPortal(DB.get('clientes', o.clienteId).portalToken)}` : '',
   ].filter((x) => x !== '').join('\n');
 }
 
@@ -224,6 +226,7 @@ function drawDetalhe() {
     <div class="actions">
       <select id="stSel" class="btn" style="width:auto">${OS_STATUS.map(([s]) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
       ${waLink(fone) ? `<a class="btn" id="wa" href="${waLink(fone, mensagemOS(o))}" target="_blank" rel="noopener">${icon('comment')} WhatsApp</a>` : ''}
+      <button class="btn" id="portal">${icon('link')} Link do cliente</button>
       <button class="btn" id="print">${icon('print')} Imprimir</button>
       <button class="btn" id="edit">${icon('pen')} Editar</button>
       ${o.faturado ? `<span class="badge b-ok">Faturada</span>` : `<button class="btn btn-ok" id="fat" ${t.total <= 0 ? 'disabled title="Adicione itens primeiro"' : ''}>${icon('dollar-sign')} Faturar</button>`}
@@ -251,6 +254,7 @@ function drawDetalhe() {
   el.querySelector('#stSel').onchange = (e) => mudarStatus(o, e.target.value);
   el.querySelector('#edit').onclick = () => abrirFormOS(o);
   el.querySelector('#print').onclick = () => imprimirOS(o);
+  el.querySelector('#portal').onclick = () => compartilharPortal(o.clienteId, fone, `Acompanhe sua OS #${o.numero}`);
   el.querySelector('#fat')?.addEventListener('click', () => faturar(o));
   el.querySelector('#desc').onclick = () => {
     const m = modal({ title: 'Desconto', body: `<label class="field"><span>Valor do desconto</span><div class="input-prefix"><span>R$</span><input id="dv" inputmode="decimal" value="${String(o.desconto || 0).replace('.', ',')}"></div></label>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Aplicar</button>` });
@@ -308,3 +312,20 @@ export default {
     if (detalheId) { if (document.activeElement?.id !== 'laudo') drawDetalhe(); } else drawLista();
   },
 };
+
+// Gera (se preciso) o link secreto do cliente, copia e oferece enviar pelo WhatsApp.
+export async function compartilharPortal(clienteId, fone, titulo = 'Acompanhe seus serviços') {
+  const t = await tokenDoCliente(clienteId);
+  if (!t) return;
+  const url = linkPortal(t);
+  try { await navigator.clipboard.writeText(url); } catch { /* sem permissão de cópia */ }
+  const nome = String(DB.get('clientes', clienteId)?.nome || '').split(' ')[0];
+  const msg = `Olá${nome ? ', ' + nome : ''}! ${titulo} na ${state.empresa?.nome_fantasia || 'Spider Tech'} por este link: ${url}`;
+  const wa = waLink(fone, msg);
+  modal({
+    title: 'Link de acompanhamento',
+    body: `<p class="muted" style="margin-top:0">O cliente vê por este link o andamento de todas as OS dele, o orçamento e o laudo, sem precisar de senha. O link já foi copiado.</p>
+      <input readonly value="${esc(url)}" onclick="this.select()">`,
+    foot: `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">${icon('eye')} Ver como o cliente</a>${wa ? `<a class="btn btn-primary" href="${esc(wa)}" target="_blank" rel="noopener">${icon('comment')} Enviar no WhatsApp</a>` : ''}`,
+  });
+}

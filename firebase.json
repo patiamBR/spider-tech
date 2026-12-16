@@ -3,7 +3,7 @@
     "site": "spidertech",
     "public": "web",
     "ignore": ["**/.*"],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }],
+    "rewrites": [{ "source": "/c/**", "destination": "/cliente.html" }, { "source": "**", "destination": "/index.html" }],
     "headers": [
       { "source": "**", "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },

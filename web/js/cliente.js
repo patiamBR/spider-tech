@@ -1,0 +1,108 @@
+// Página pública do cliente: lê portal/{token} (cópia resumida publicada pela loja).
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { firebaseConfig } from './config.js';
+import { esc, money, fmtDate, waLink, fmtPhone } from './ui.js';
+
+const ETAPAS = [
+  ['Recebido', 'inbox'],
+  ['Em análise', 'magnifying-glass'],
+  ['Orçamento', 'file-invoice-dollar'],
+  ['Em reparo', 'screwdriver-wrench'],
+  ['Pronto', 'circle-check'],
+  ['Entregue', 'hand-holding-heart'],
+];
+const PASSO = { 'Orçamento': 1, 'Aguardando Análise': 1, 'Aguardando Aprovação': 2, 'Aguardando Peças': 3, 'Em Andamento': 3, 'Finalizado': 4, 'Entregue': 5 };
+const FRASE = {
+  'Aguardando Análise': 'Recebemos seu equipamento e ele está na fila para análise técnica.',
+  'Orçamento': 'Estamos preparando o orçamento do seu serviço.',
+  'Aguardando Aprovação': 'O orçamento está pronto e aguarda a sua aprovação.',
+  'Aguardando Peças': 'Serviço aprovado. Estamos aguardando a chegada das peças.',
+  'Em Andamento': 'Nosso técnico está trabalhando no seu equipamento.',
+  'Finalizado': 'Tudo pronto! Seu equipamento já pode ser retirado.',
+  'Entregue': 'Equipamento entregue. Obrigado pela confiança!',
+};
+
+const main = document.getElementById('pMain');
+const token = decodeURIComponent(location.pathname.split('/')[2] || '');
+
+function erro(msg) {
+  main.innerHTML = `<div class="card p-empty"><i class="fa-solid fa-link-slash"></i><h2>Link não encontrado</h2><p>${esc(msg)}</p></div>`;
+}
+
+function addDias(d, n) { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
+
+function cardOS(o, emp, aberta) {
+  const passo = PASSO[o.status] ?? 1;
+  const itens = o.itens || [];
+  const garantiaAte = o.conclusao && o.garantia_dias ? addDias(o.conclusao, o.garantia_dias) : '';
+  const naGarantia = garantiaAte && garantiaAte >= new Date().toISOString().slice(0, 10);
+  const aprovar = o.status === 'Aguardando Aprovação' && waLink(emp.whatsapp || emp.telefone, `Olá! Aprovo o orçamento da OS #${o.numero} (${o.equipamento}) no valor de ${money(o.total)}.`);
+  const duvida = waLink(emp.whatsapp || emp.telefone, `Olá! Tenho uma dúvida sobre a OS #${o.numero} (${o.equipamento}).`);
+  return `<article class="card p-os ${aberta ? 'open' : ''}">
+    <button class="p-os-head" aria-expanded="${aberta}">
+      <span class="p-ic"><i class="fa-solid fa-${/smart|cel|iphone/i.test(o.equipamento) ? 'mobile-screen' : /desk|comput|pc/i.test(o.equipamento) ? 'desktop' : /impress/i.test(o.equipamento) ? 'print' : 'laptop'}"></i></span>
+      <span class="p-os-tit"><small>OS #${o.numero} · entrada ${fmtDate(o.entrada)}</small><strong>${esc(o.equipamento)}${o.modelo ? ' · ' + esc(o.modelo) : ''}</strong></span>
+      <span class="p-status s${passo}">${esc(o.status)}</span>
+      <i class="fa-solid fa-chevron-down p-chev"></i>
+    </button>
+    <div class="p-os-body">
+      <p class="p-frase">${esc(FRASE[o.status] || '')}</p>
+      <ol class="p-steps">${ETAPAS.map(([n, ic], i) => `<li class="${i < passo ? 'done' : i === passo ? 'now' : ''}"><span><i class="fa-solid fa-${i < passo ? 'check' : ic}"></i></span><small>${n}</small></li>`).join('')}</ol>
+      ${o.previsao && passo < 4 ? `<div class="p-info"><i class="fa-regular fa-calendar"></i> Previsão de entrega: <strong>${fmtDate(o.previsao)}</strong></div>` : ''}
+      ${garantiaAte ? `<div class="p-info ${naGarantia ? 'ok' : ''}"><i class="fa-solid fa-shield-halved"></i> ${naGarantia ? 'Em garantia até' : 'Garantia encerrada em'} <strong>${fmtDate(garantiaAte)}</strong></div>` : ''}
+      <div class="p-sec"><h4>Defeito informado</h4><p>${esc(o.defeito || '—')}</p></div>
+      ${o.laudo ? `<div class="p-sec"><h4>Laudo técnico</h4><p>${esc(o.laudo)}</p></div>` : ''}
+      ${itens.length ? `<div class="p-sec"><h4>Orçamento</h4><div class="p-itens">
+        ${itens.map((i) => `<div><span>${i.qtd > 1 ? i.qtd + '× ' : ''}${esc(i.nome)}</span><span class="mono">${money(i.qtd * i.preco)}</span></div>`).join('')}
+        ${o.desconto ? `<div class="muted"><span>Desconto</span><span class="mono">− ${money(o.desconto)}</span></div>` : ''}
+        <div class="p-total"><span>Total</span><span class="mono">${money(o.total)}</span></div></div></div>` : ''}
+      ${(o.etapas || []).length ? `<div class="p-sec"><h4>Histórico</h4><ul class="p-hist">${o.etapas.slice().reverse().map((h) => `<li><strong>${esc(h.txt)}</strong><small>${new Date(h.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></li>`).join('')}</ul></div>` : ''}
+      <div class="p-acts">
+        ${aprovar ? `<a class="btn btn-primary" href="${esc(aprovar)}" target="_blank" rel="noopener"><i class="fa-solid fa-check"></i> Aprovar orçamento</a>` : ''}
+        ${duvida ? `<a class="btn" href="${esc(duvida)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Tirar dúvida</a>` : ''}
+      </div>
+    </div>
+  </article>`;
+}
+
+export function render(d) {
+  const emp = d.empresa || {};
+  document.getElementById('pEmpresa').textContent = emp.nome || 'Spider Tech';
+  document.title = `Acompanhe seu serviço — ${emp.nome || 'Spider Tech'}`;
+  const falar = waLink(emp.whatsapp || emp.telefone, 'Olá! Vim pelo link de acompanhamento.');
+  const fb = document.getElementById('pFalar');
+  if (falar) { fb.href = falar; fb.classList.remove('hidden'); }
+  const oss = d.os || [];
+  const abertas = oss.filter((o) => !['Entregue'].includes(o.status));
+  const fechadas = oss.filter((o) => o.status === 'Entregue');
+  main.innerHTML = `
+    <section class="p-hero"><h1>Olá${d.cliente ? ', ' + esc(d.cliente) : ''}!</h1>
+      <p>${abertas.length ? `Você tem <strong>${abertas.length}</strong> ${abertas.length > 1 ? 'serviços em andamento' : 'serviço em andamento'}. Esta página se atualiza sozinha.` : 'Nenhum serviço em andamento no momento.'}</p></section>
+    ${abertas.map((o, i) => cardOS(o, emp, i === 0)).join('')}
+    ${fechadas.length ? `<h3 class="p-grupo">Serviços anteriores</h3>${fechadas.map((o) => cardOS(o, emp, false)).join('')}` : ''}
+    ${!oss.length ? `<div class="card p-empty"><i class="fa-solid fa-clipboard-check"></i><p>Assim que você deixar um equipamento conosco, ele aparece aqui.</p></div>` : ''}`;
+  document.getElementById('pFoot').innerHTML = `<strong>${esc(emp.nome || '')}</strong>${emp.endereco ? `<br>${esc(emp.endereco)}` : ''}${emp.telefone ? `<br>${esc(fmtPhone(emp.telefone))}` : ''}${emp.garantia ? `<details><summary>Termo de garantia</summary><p>${esc(emp.garantia)}</p></details>` : ''}`;
+}
+
+main.addEventListener('click', (e) => {
+  const h = e.target.closest('.p-os-head');
+  if (!h) return;
+  const card = h.parentElement;
+  card.classList.toggle('open');
+  h.setAttribute('aria-expanded', card.classList.contains('open'));
+});
+
+if (!window.__portalTeste) {
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) erro('Confira se o link foi copiado inteiro.');
+  else {
+    const db = getFirestore(initializeApp(firebaseConfig));
+    // Mantém abertos os cartões que o cliente expandiu quando chega atualização
+    onSnapshot(doc(db, 'portal', token), (s) => {
+      if (!s.exists()) return erro('Este link de acompanhamento não existe ou foi desativado. Fale com a loja.');
+      const abertos = [...main.querySelectorAll('.p-os.open .p-os-tit small')].map((x) => x.textContent);
+      render(s.data());
+      if (abertos.length) main.querySelectorAll('.p-os').forEach((c) => c.classList.toggle('open', abertos.includes(c.querySelector('.p-os-tit small').textContent)));
+    }, () => erro('Não foi possível carregar. Verifique sua internet.'));
+  }
+}
