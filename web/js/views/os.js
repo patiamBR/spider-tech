@@ -1,6 +1,6 @@
 import * as DB from '../db.js';
 import { esc, icon, norm, money, num, fmtDate, today, modal, toast, empty, paginate, pager, waLink, fmtPhone, confirmar, formFields } from '../ui.js';
-import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, tecnicos } from '../state.js';
+import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, tecnicos, taxaAnalise, PRE_APROVACAO } from '../state.js';
 import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 import { abrirFormCliente } from './clientes.js';
 import { imprimirOS } from './imprimir.js';
@@ -82,6 +82,7 @@ export function abrirFormOS(os = null, clientePre = null) {
         toast(`OS #${numero} aberta.`);
         m.close();
         location.hash = `#/os/${ref.id}`;
+        enviarAbertura(ref.id);
       }
     } catch (e) { console.error(e); toast('Não foi possível salvar a OS.', 'err'); }
     finally { btn.disabled = false; }
@@ -209,6 +210,7 @@ export function mensagemOS(o) {
     o.laudo ? `\nLaudo: ${o.laudo}` : '',
     linhas.length ? `\n*Orçamento:*\n${linhas.join('\n')}${o.desconto ? `\nDesconto: -${money(o.desconto)}` : ''}\n*Total: ${money(t.total)}*` : '',
     o.status === 'Aguardando Aprovação' ? '\nPodemos seguir com o serviço? Responda *SIM* para aprovar.' : '',
+    PRE_APROVACAO.includes(o.status) && taxaAnalise() > 0 ? `\n⚠️ *Importante:* a análise e o orçamento têm custo de *${money(taxaAnalise())}*, cobrado somente se você *não aprovar* a execução do serviço. Aprovando, esse valor não é cobrado à parte.` : '',
     ['Finalizado'].includes(o.status) ? '\nSeu equipamento está pronto para retirada! 🎉' : '',
     DB.get('clientes', o.clienteId)?.portalToken ? `\nAcompanhe sua OS: ${linkPortal(DB.get('clientes', o.clienteId).portalToken)}` : '',
   ].filter((x) => x !== '').join('\n');
@@ -419,6 +421,40 @@ async function agradecerEntrega(o) {
     foot: `<button class="btn" data-close>Agora não</button>${wa ? `<a class="btn btn-ok" id="agEnviar" target="_blank" rel="noopener" href="${esc(wa)}">${icon('comment')} Enviar no WhatsApp</a>` : ''}`,
     onMount(el, close) {
       const ta = el.querySelector('#agMsg'), a = el.querySelector('#agEnviar');
+      ta.addEventListener('input', () => { if (a) a.href = waLink(fone, ta.value); });
+      a?.addEventListener('click', () => setTimeout(close, 300));
+    },
+  });
+}
+
+// ---------- Aviso de abertura (com a taxa de análise) ----------
+async function enviarAbertura(osId) {
+  let o = DB.get('os', osId);
+  for (let i = 0; !o && i < 20; i++) { await new Promise((r) => setTimeout(r, 100)); o = DB.get('os', osId); }
+  if (!o) return;
+  const cli = DB.get('clientes', o.clienteId) || {};
+  const fone = cli.telefone || o.clienteTelefone;
+  const t = await tokenDoCliente(o.clienteId).catch(() => null);
+  const emp = state.empresa?.nome_fantasia || 'Patrick Fernando Tecnologia';
+  const taxa = taxaAnalise();
+  const msg = [
+    `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Aqui é da *${emp}*. 👋`,
+    ``, `Recebemos seu equipamento e abrimos a *OS #${o.numero}*:`,
+    `• ${o.equipamento}${o.marcaModelo ? ' ' + o.marcaModelo : ''}`,
+    o.defeito ? `• Defeito informado: ${o.defeito}` : null,
+    o.data_final ? `• Previsão: ${fmtDate(o.data_final)}` : null,
+    ``, `Vamos analisar e enviar o orçamento para sua aprovação.`,
+    taxa > 0 ? `\n⚠️ *Importante:* a análise e o orçamento têm custo de *${money(taxa)}*, cobrado somente se você *não aprovar* a execução do serviço. Aprovando, esse valor não é cobrado à parte.` : null,
+    t ? `\nAcompanhe sua OS por aqui: ${linkPortal(t)}` : null,
+  ].filter((x) => x !== null).join('\n');
+  const wa = waLink(fone, msg);
+  modal({
+    title: `OS #${o.numero} aberta`,
+    body: `<p style="margin-top:0">Avise o cliente sobre a abertura da OS:</p><textarea id="abMsg" rows="12">${esc(msg)}</textarea>
+      ${wa ? '' : '<p class="alert warn" style="margin-bottom:0">Este cliente não tem telefone cadastrado.</p>'}`,
+    foot: `<button class="btn" data-close>Agora não</button>${wa ? `<a class="btn btn-ok" id="abEnviar" target="_blank" rel="noopener" href="${esc(wa)}">${icon('comment')} Enviar no WhatsApp</a>` : ''}`,
+    onMount(el, close) {
+      const ta = el.querySelector('#abMsg'), a = el.querySelector('#abEnviar');
       ta.addEventListener('input', () => { if (a) a.href = waLink(fone, ta.value); });
       a?.addEventListener('click', () => setTimeout(close, 300));
     },

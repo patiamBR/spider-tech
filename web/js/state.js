@@ -31,3 +31,7 @@ export async function removerComDesfazer(col, item, label) {
 }
 
 export const tecnicos = () => DB.all('usuarios').filter((u) => u.ativo !== false).sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+
+// Taxa de análise/orçamento cobrada se o cliente não aprovar o serviço (Configurações; padrão R$ 50).
+export const taxaAnalise = () => { const v = Number(state.empresa?.taxa_analise); return Number.isFinite(v) && state.empresa?.taxa_analise !== '' && state.empresa?.taxa_analise != null ? v : 50; };
+export const PRE_APROVACAO = ['Orçamento', 'Aguardando Análise', 'Aguardando Aprovação'];

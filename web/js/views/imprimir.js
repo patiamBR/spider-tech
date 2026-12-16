@@ -1,6 +1,6 @@
 import * as DB from '../db.js';
 import { esc, money, fmtDate, fmtPhone } from '../ui.js';
-import { state } from '../state.js';
+import { state, taxaAnalise } from '../state.js';
 import { totaisOS } from './os.js';
 
 function cabecalho(titulo, sub) {
@@ -38,6 +38,7 @@ export function imprimirOS(o) {
       ${itens.map((i) => `<tr><td>${esc(i.nome)}</td><td>${i.qtd}</td><td>${money(i.preco)}</td><td>${money(i.qtd * i.preco)}</td></tr>`).join('')}
       ${o.desconto ? `<tr><td colspan="3" style="text-align:right">Desconto</td><td>- ${money(o.desconto)}</td></tr>` : ''}
       <tr><td colspan="3" style="text-align:right"><b>Total</b></td><td><b>${money(t.total)}</b></td></tr></table>` : ''}
+    ${taxaAnalise() > 0 ? `<h4>Taxa de análise</h4><div class="box">A análise técnica e o orçamento têm custo de <b>${money(taxaAnalise())}</b>, cobrado somente se o cliente não aprovar a execução do serviço.</div>` : ''}
     <h4>Garantia (${o.garantia_dias || 0} dias)</h4><div class="box">${esc(e.termo_garantia || '')}</div>
     <div class="sign"><div>${esc(o.clienteNome)}</div><div>${esc(e.nome_fantasia || 'Patrick Fernando Tecnologia')}</div></div>`);
 }

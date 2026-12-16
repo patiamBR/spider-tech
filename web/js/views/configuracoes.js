@@ -13,6 +13,7 @@ const CAMPOS_EMPRESA = [
   { name: 'cidade', label: 'Cidade' },
   { name: 'uf', label: 'UF' },
   { name: 'cep', label: 'CEP' },
+  { name: 'taxa_analise', label: 'Taxa de análise/orçamento (cobrada se o cliente não aprovar o serviço)', type: 'money' },
   { name: 'termo_garantia', label: 'Termo de garantia (sai impresso na OS)', type: 'textarea', full: true, rows: 5 },
 ];
 
@@ -89,7 +90,7 @@ export default {
   title: 'Configurações',
   mount(e) {
     el = e;
-    const emp = DB.get('config', 'empresa') || {};
+    const emp = { taxa_analise: 50, ...(DB.get('config', 'empresa') || {}) };
     el.innerHTML = `<div class="page-head"><div><h1>Configurações</h1><p>Dados da empresa, usuários e backup.</p></div></div>
       <div class="grid g-3">
         <div class="card span-2"><div class="card-head"><h3>${icon('building')} Dados da empresa</h3></div>
