@@ -190,3 +190,12 @@ export function pager({ page, pages, total }, label = 'registros') {
     <span class="pg">${page} / ${pages}</span>
     <button class="btn btn-sm" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>${icon('chevron-right')}</button></div></div>`;
 }
+
+// Navegação por endereço limpo (/os/2, /clientes/15) sem recarregar a página.
+export function go(path, { replace = false } = {}) {
+  if (path.startsWith('#')) path = path.slice(1);
+  if (!path.startsWith('/')) path = '/' + path;
+  if (path === location.pathname) { window.dispatchEvent(new Event('rota')); return; }
+  history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  window.dispatchEvent(new Event('rota'));
+}

@@ -1,9 +1,9 @@
 import * as DB from '../db.js';
-import { esc, icon, norm, money, num, fmtDate, today, modal, toast, empty, paginate, pager, waLink, fmtPhone, confirmar, formFields } from '../ui.js';
+import { esc, icon, norm, money, num, fmtDate, today, modal, toast, empty, paginate, pager, waLink, fmtPhone, confirmar, formFields, go } from '../ui.js';
 import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, tecnicos, taxaAnalise, PRE_APROVACAO } from '../state.js';
 import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 import { abrirFormCliente } from './clientes.js';
-import { imprimirOS } from './imprimir.js';
+import { imprimirOS, enviarPDFOS } from './imprimir.js';
 import { tokenDoCliente, linkPortal } from '../portal-sync.js';
 import { comprimir, ETAPAS_FOTO, abrirFoto } from '../fotos.js';
 
@@ -81,7 +81,7 @@ export function abrirFormOS(os = null, clientePre = null) {
         const ref = await DB.add('os', { ...d, numero, itens: [], desconto: 0, total: 0, faturado: false, historico: [{ em: new Date().toISOString(), por: state.user.nome, txt: `OS aberta (${d.status})` }] });
         toast(`OS #${numero} aberta.`);
         m.close();
-        location.hash = `#/os/${ref.id}`;
+        go(`/os/${numero}`);
         enviarAbertura(ref.id);
       }
     } catch (e) { console.error(e); toast('Não foi possível salvar a OS.', 'err'); }
@@ -106,7 +106,7 @@ function drawLista() {
   el.querySelector('#lista').innerHTML = pg.items.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>OS</th><th>Cliente / equipamento</th><th class="hide-md">Técnico</th><th class="hide-md">Entrega</th><th>Status</th><th class="right">Total</th></tr></thead><tbody>
     ${pg.items.map((o) => {
       const atrasada = OS_ABERTAS(o) && o.data_final && o.data_final < today();
-      return `<tr class="click" data-id="${o.id}"><td><span class="badge b-gray mono">#${o.numero}</span></td>
+      return `<tr class="click" data-id="${o.numero}"><td><span class="badge b-gray mono">#${o.numero}</span></td>
       <td><div class="cell-main">${esc(o.clienteNome)}</div><div class="cell-sub">${esc(o.equipamento)}${o.marcaModelo ? ' · ' + esc(o.marcaModelo) : ''}</div></td>
       <td class="hide-md">${esc(o.tecnicoNome || '—')}</td>
       <td class="hide-md nowrap ${atrasada ? '' : ''}">${atrasada ? `<span class="badge b-err">${fmtDate(o.data_final)}</span>` : fmtDate(o.data_final)}</td>
@@ -125,7 +125,7 @@ function mountLista() {
   el.querySelector('#chips').onclick = (e) => { const b = e.target.closest('[data-st]'); if (b) { st.status = b.dataset.st; st.page = 1; drawLista(); } };
   el.querySelector('#lista').onclick = (e) => {
     const p = e.target.closest('[data-page]'); if (p) { st.page = Number(p.dataset.page); drawLista(); return; }
-    const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = `#/os/${tr.dataset.id}`;
+    const tr = e.target.closest('tr[data-id]'); if (tr) go(`/os/${tr.dataset.id}`);
   };
   drawLista();
 }
@@ -217,7 +217,8 @@ export function mensagemOS(o) {
 }
 
 function drawDetalhe() {
-  const o = DB.get('os', detalheId);
+  const o = DB.all('os').find((x) => String(x.numero) === String(detalheId)) || DB.get('os', detalheId);
+  if (o && String(o.numero) !== String(detalheId) && DB.ready('os')) { go(`/os/${o.numero}`, { replace: true }); return; }
   if (!o) { el.innerHTML = DB.ready('os') ? empty('OS não encontrada.', 'circle-question') : empty('Carregando…', 'spinner'); return; }
   const t = totaisOS(o);
   const cli = DB.get('clientes', o.clienteId) || {};
@@ -225,12 +226,13 @@ function drawDetalhe() {
   const itens = o.itens || [];
   el.innerHTML = `
   <div class="page-head">
-    <div style="display:flex;gap:12px;align-items:center"><a href="#/os" class="icon-btn">${icon('arrow-left')}</a>
-      <div><h1>OS #${o.numero} ${statusBadge(o.status)}</h1><p>${esc(o.equipamento)}${o.marcaModelo ? ' · ' + esc(o.marcaModelo) : ''} — <a href="#/clientes/${o.clienteId}">${esc(o.clienteNome)}</a></p></div></div>
+    <div style="display:flex;gap:12px;align-items:center"><a href="/os" class="icon-btn">${icon('arrow-left')}</a>
+      <div><h1>OS #${o.numero} ${statusBadge(o.status)}</h1><p>${esc(o.equipamento)}${o.marcaModelo ? ' · ' + esc(o.marcaModelo) : ''} — <a href="/clientes/${o.clienteId}">${esc(o.clienteNome)}</a></p></div></div>
     <div class="actions">
       <select id="stSel" class="btn" style="width:auto">${OS_STATUS.map(([s]) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
       ${waLink(fone) ? `<a class="btn" id="wa" href="${waLink(fone, mensagemOS(o))}" target="_blank" rel="noopener">${icon('comment')} WhatsApp</a>` : ''}
       <button class="btn" id="portal">${icon('link')} Link do cliente</button>
+      <button class="btn" id="pdf">${icon('file-pdf')} PDF</button>
       <button class="btn" id="print">${icon('print')} Imprimir</button>
       <button class="btn" id="edit">${icon('pen')} Editar</button>
       ${o.faturado ? `<span class="badge b-ok">Faturada</span>` : `<button class="btn btn-ok" id="fat" ${t.total <= 0 ? 'disabled title="Adicione itens primeiro"' : ''}>${icon('dollar-sign')} Faturar</button>`}
@@ -244,10 +246,10 @@ function drawDetalhe() {
     </div>
     <div class="grid" style="align-content:start">
       <div class="card"><div class="card-head"><h3>${icon('user')} Cliente</h3></div><div class="card-body"><dl class="dl">
-        <dt>Nome</dt><dd><a href="#/clientes/${o.clienteId}">${esc(o.clienteNome)}</a></dd><dt>Telefone</dt><dd class="mono">${esc(fmtPhone(fone) || '—')}</dd>
+        <dt>Nome</dt><dd><a href="/clientes/${o.clienteId}">${esc(o.clienteNome)}</a></dd><dt>Telefone</dt><dd class="mono">${esc(fmtPhone(fone) || '—')}</dd>
         ${cli.documento ? `<dt>CPF/CNPJ</dt><dd>${esc(cli.documento)}</dd>` : ''}</dl></div></div>
       <div class="card"><div class="card-head"><h3>${icon('link')} Acompanhamento do cliente</h3></div><div class="card-body" style="display:grid;gap:10px">
-        ${cli.portalToken ? `<p class="muted" style="margin:0">O cliente acompanha esta OS por este link, sem senha:</p>
+        ${/^[a-z2-9]{10}$/.test(cli.portalToken || "") ? `<p class="muted" style="margin:0">O cliente acompanha esta OS por este link, sem senha:</p>
           <div class="input-suffix"><input readonly id="plink" value="${esc(linkPortal(cli.portalToken))}"><button class="icon-btn" id="pcopy" title="Copiar link">${icon('copy')}</button></div>
           <div class="actions">${waLink(fone) ? `<a class="btn btn-primary" style="flex:1" target="_blank" rel="noopener" href="${esc(waLink(fone, `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Acompanhe sua OS #${o.numero} (${o.equipamento}) na ${state.empresa?.nome_fantasia || 'Patrick Fernando Tecnologia'} por este link: ${linkPortal(cli.portalToken)}`))}">${icon('comment')} Enviar no WhatsApp</a>` : ''}
           <a class="btn" target="_blank" rel="noopener" href="${esc(linkPortal(cli.portalToken))}" title="Ver como o cliente">${icon('eye')}</a></div>`
@@ -266,6 +268,7 @@ function drawDetalhe() {
   el.querySelector('#stSel').onchange = (e) => mudarStatus(o, e.target.value);
   el.querySelector('#edit').onclick = () => abrirFormOS(o);
   el.querySelector('#print').onclick = () => imprimirOS(o);
+  el.querySelector('#pdf').onclick = (e) => enviarPDFOS(o, e.currentTarget);
   el.querySelector('#portal').onclick = () => compartilharPortal(o.clienteId, fone, `Acompanhe sua OS #${o.numero}`);
   el.querySelector('#pgerar')?.addEventListener('click', () => compartilharPortal(o.clienteId, fone, `Acompanhe sua OS #${o.numero}`));
   el.querySelector('#pcopy')?.addEventListener('click', async () => {
@@ -282,7 +285,7 @@ function drawDetalhe() {
     await Promise.all((o.fotos || []).map((f) => DB.apagarFoto(f.id).catch(() => {})));
     await DB.del('os', o.id);
     toast(`OS #${o.numero} excluída.`);
-    location.hash = '#/os';
+    go('/os');
   };
 }
 

@@ -3,21 +3,25 @@
 import * as DB from './db.js';
 import { state } from './state.js';
 
+// Código curto e legível (10 caracteres, sem letras ambíguas): ~50 bits, impossível de adivinhar na prática.
+const ALFA = 'abcdefghjkmnpqrstuvwxyz23456789';
 export function novoToken() {
-  const b = crypto.getRandomValues(new Uint8Array(18));
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b = crypto.getRandomValues(new Uint8Array(10));
+  return [...b].map((x) => ALFA[x % ALFA.length]).join('');
 }
+const curto = (t) => /^[a-z2-9]{10}$/.test(t || '');
 
-export const linkPortal = (token) => `${location.origin}/c/${token}`;
+export const linkPortal = (token) => `${location.origin}/${curto(token) ? 'acompanhe' : 'c'}/${token}`;
 
 // Garante que o cliente tenha token; devolve o token.
 export async function tokenDoCliente(clienteId) {
   const c = DB.get('clientes', clienteId);
   if (!c) return null;
-  if (c.portalToken) return c.portalToken;
+  if (curto(c.portalToken)) return c.portalToken;
   const t = novoToken();
-  await DB.upd('clientes', clienteId, { portalToken: t });
   await publicar(clienteId, t);
+  await DB.upd('clientes', clienteId, { portalToken: t });
+  if (c.portalToken) await DB.del('portal', c.portalToken).catch(() => {}); // troca o link longo antigo pelo curto
   return t;
 }
 

@@ -52,7 +52,7 @@ function draw() {
           <div class="kcard-top"><span class="avatar sm">${esc(iniciais(k.nome))}</span><div style="min-width:0"><div class="cell-main">${esc(k.nome)}</div><div class="cell-sub mono">${esc(fmtPhone(k.telefone))}</div></div></div>
           ${k.ultima_mensagem || k.notas ? `<p>${esc(k.ultima_mensagem || k.notas)}</p>` : ''}
           <div class="acts">${waLink(k.telefone) ? `<a class="icon-btn wa" href="${waLink(k.telefone)}" target="_blank" rel="noopener" title="Abrir no WhatsApp">${icon('comment')}</a>` : ''}
-            ${k.clienteId ? `<a class="icon-btn" href="#/clientes/${k.clienteId}" title="Ficha do cliente">${icon('id-card')}</a>` : ''}
+            ${k.clienteId ? `<a class="icon-btn" href="/clientes/${k.clienteId}" title="Ficha do cliente">${icon('id-card')}</a>` : ''}
             <button class="icon-btn" data-edit="${k.id}" title="Editar">${icon('pen')}</button><button class="icon-btn danger" data-del="${k.id}" title="Concluir / remover">${icon('check-double')}</button></div>
         </article>`).join('')}
       </div></section>`;

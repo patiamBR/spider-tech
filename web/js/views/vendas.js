@@ -38,7 +38,7 @@ export default {
   title: 'Vendas',
   mount(e) {
     el = e;
-    el.innerHTML = `<div class="page-head"><div><h1>Vendas</h1><p>Histórico de vendas do PDV.</p></div><div class="actions"><a class="btn btn-primary" href="#/pdv">${icon('cash-register')} Nova venda</a></div></div>
+    el.innerHTML = `<div class="page-head"><div><h1>Vendas</h1><p>Histórico de vendas do PDV.</p></div><div class="actions"><a class="btn btn-primary" href="/pdv">${icon('cash-register')} Nova venda</a></div></div>
       <div id="resumo"></div><div class="card"><div class="toolbar"><div class="search">${icon('magnifying-glass')}<input id="q" placeholder="Nº da venda, cliente ou produto" value="${esc(st.q)}"></div></div><div id="lista"></div></div>`;
     el.querySelector('#q').oninput = (ev) => { st.q = ev.target.value; st.page = 1; draw(); };
     el.querySelector('#lista').onclick = (ev) => {

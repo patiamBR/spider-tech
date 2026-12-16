@@ -265,3 +265,26 @@ input:focus, select:focus, textarea:focus { background: var(--glass-strong); bor
 .lightbox img { max-width: 100%; max-height: calc(100vh - 90px); border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
 .lb-cap { color: #e5e7eb; margin-top: 10px; font-size: 14px; }
 .lb-x { position: absolute; top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .15); color: #fff; font-size: 18px; cursor: pointer; }
+
+/* Responsividade: colunas nunca forçam a largura e telas médias empilham as colunas laterais */
+.grid > *, .form-grid > *, .pdv > * { min-width: 0; }
+@media (max-width: 1240px) {
+  .g-3 { grid-template-columns: 1fr; }
+  .span-2 { grid-column: auto; }
+}
+@media (max-width: 860px) {
+  .page-head .actions { width: 100%; }
+  .page-head .actions > .btn, .page-head .actions > select { flex: 1 1 auto; }
+  .page-head .actions > .icon-btn { flex: none; }
+  .tbl td, .tbl th { padding: 10px 12px; }
+  .kcol { flex-basis: 84vw; }
+  .toolbar .chips { overflow-x: auto; flex-wrap: nowrap; max-width: 100%; }
+  .chip { white-space: nowrap; }
+  .modal-body { padding: 16px; }
+  .totals .input-prefix, .totals select { max-width: 55%; }
+}
+@media (max-width: 860px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .main { width: 100%; }
+  .list-row .badge { flex: none; }
+}

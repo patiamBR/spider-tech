@@ -1,5 +1,5 @@
 import * as DB from './db.js';
-import { $, $$, esc, toast, norm, icon, modal, money, fmtPhone } from './ui.js';
+import { $, $$, esc, toast, norm, icon, modal, money, fmtPhone, go } from './ui.js';
 import { state } from './state.js';
 import dashboard from './views/dashboard.js';
 import clientes from './views/clientes.js';
@@ -39,7 +39,7 @@ const NAV = [
 let current = null; // { route, view }
 
 function parseHash() {
-  const h = location.hash.replace(/^#\/?/, '');
+  const h = location.pathname.replace(/^\/+|\/+$/g, '');
   const [route, ...rest] = h.split('/');
   return { route: ROUTES[route] ? route : '', params: rest.map(decodeURIComponent) };
 }
@@ -49,7 +49,7 @@ function drawNav() {
   $('#nav').innerHTML = NAV.map(([r, ic, label, count]) => {
     if (ic === undefined) return `<div class="nav-sec">${esc(r)}</div>`;
     const n = count?.();
-    return `<a class="nav-a ${r === route ? 'active' : ''}" href="#/${r}">${icon(ic)}<span>${esc(label)}</span>${n ? `<span class="count">${n}</span>` : ''}</a>`;
+    return `<a class="nav-a ${r === route ? 'active' : ''}" href="/${r}">${icon(ic)}<span>${esc(label)}</span>${n ? `<span class="count">${n}</span>` : ''}</a>`;
   }).join('');
 }
 
@@ -91,16 +91,16 @@ function setupBusca() {
     const qd = q.replace(/\D/g, '');
     for (const c of DB.all('clientes')) {
       if (norm(c.nome).includes(q) || (qd.length >= 4 && String(c.telefone || '').replace(/\D/g, '').includes(qd)) || norm(c.documento).includes(q))
-        res.push({ href: `#/clientes/${c.id}`, ic: 'user', t: c.nome, s: fmtPhone(c.telefone), tag: 'Cliente' });
+        res.push({ href: `/clientes/${c.id}`, ic: 'user', t: c.nome, s: fmtPhone(c.telefone), tag: 'Cliente' });
       if (res.length > 8) break;
     }
     for (const o of DB.all('os')) {
       if (String(o.numero) === q.replace('#', '') || norm(`${o.clienteNome} ${o.equipamento} ${o.marcaModelo} ${o.serial}`).includes(q))
-        res.push({ href: `#/os/${o.id}`, ic: 'screwdriver-wrench', t: `OS #${o.numero} · ${o.equipamento}`, s: `${o.clienteNome} — ${o.status}`, tag: 'OS' });
+        res.push({ href: `/os/${o.numero}`, ic: 'screwdriver-wrench', t: `OS #${o.numero} · ${o.equipamento}`, s: `${o.clienteNome} — ${o.status}`, tag: 'OS' });
     }
     for (const p of DB.all('produtos')) {
       if (norm(`${p.nome} ${p.codigo_barras}`).includes(q))
-        res.push({ href: `#/produtos`, ic: 'box', t: p.nome, s: `${money(p.preco_venda)} · estoque ${p.estoque}`, tag: 'Produto' });
+        res.push({ href: `/produtos`, ic: 'box', t: p.nome, s: `${money(p.preco_venda)} · estoque ${p.estoque}`, tag: 'Produto' });
     }
     const list = res.slice(0, 14);
     sel = 0;
@@ -118,7 +118,7 @@ function setupBusca() {
       sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1);
       items.forEach((a, i) => a.classList.toggle('sel', i === sel));
     } else if (e.key === 'Enter' && items[sel]) {
-      location.hash = items[sel].getAttribute('href');
+      go(items[sel].getAttribute('href'));
       inp.value = ''; box.classList.add('hidden'); inp.blur();
     } else if (e.key === 'Escape') { box.classList.add('hidden'); inp.blur(); }
   });
@@ -170,7 +170,19 @@ function setupShell() {
   };
   $('#novaOsTop').onclick = () => abrirFormOS();
   $('#userBtn').onclick = () => abrirMinhaConta();
-  window.addEventListener('hashchange', render);
+  window.addEventListener('rota', render);
+  window.addEventListener('popstate', render);
+  // Endereços antigos com # (ex.: /#/os/abc) viram endereços limpos
+  if (location.hash.startsWith('#/')) history.replaceState(null, '', location.hash.slice(1));
+  // Links internos navegam sem recarregar
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="/"]');
+    if (!a || a.target || a.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    const href = a.getAttribute('href');
+    if (/^\/(c|acompanhe|img|css|js)\//.test(href)) return;
+    e.preventDefault();
+    go(href);
+  });
 }
 
 let started = false;

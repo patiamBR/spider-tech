@@ -109,7 +109,7 @@ main.addEventListener('click', (e) => {
 });
 
 if (!window.__portalTeste) {
-  if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) erro('Confira se o link foi copiado inteiro.');
+  if (!/^([a-z2-9]{10}|[A-Za-z0-9_-]{20,})$/.test(token)) erro('Confira se o link foi copiado inteiro.');
   else {
     const db = getFirestore(initializeApp(firebaseConfig));
     const ler = async (id) => { const d = await getDoc(doc(db, 'osFotos', id)); return d.exists() ? d.data().img : null; };

@@ -12,6 +12,10 @@
           "destination": "/cliente.html"
         },
         {
+          "source": "/acompanhe/**",
+          "destination": "/cliente.html"
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }

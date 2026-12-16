@@ -1,5 +1,5 @@
 import * as DB from '../db.js';
-import { esc, icon, norm, fmtPhone, digits, waLink, formModal, paginate, pager, empty, badge, money, fmtDate, toast } from '../ui.js';
+import { esc, icon, norm, fmtPhone, digits, waLink, formModal, paginate, pager, empty, badge, money, fmtDate, toast, go } from '../ui.js';
 import { removerComDesfazer, statusBadge } from '../state.js';
 import { iniciais } from './common.js';
 import { abrirFormOS, compartilharPortal } from './os.js';
@@ -106,7 +106,7 @@ function mountLista() {
     const dl = e.target.closest('[data-del]');
     if (dl) return excluir(DB.get('clientes', dl.dataset.del));
     const tr = e.target.closest('tr[data-id]');
-    if (tr) location.hash = `#/clientes/${tr.dataset.id}`;
+    if (tr) go(`/clientes/${tr.dataset.id}`);
   };
   drawLista();
 }
@@ -116,7 +116,7 @@ async function excluir(c) {
   const temOs = DB.all('os').some((o) => o.clienteId === c.id);
   if (temOs) { toast('Este cliente tem ordens de serviço e não pode ser excluído.', 'err'); return; }
   await removerComDesfazer('clientes', c, 'Cliente');
-  if (detalheId) location.hash = '#/clientes';
+  if (detalheId) go('/clientes');
 }
 
 function drawDetalhe() {
@@ -129,7 +129,7 @@ function drawDetalhe() {
   const wa = waLink(c.telefone);
   el.innerHTML = `
   <div class="page-head">
-    <div style="display:flex;gap:14px;align-items:center"><a href="#/clientes" class="icon-btn">${icon('arrow-left')}</a><span class="avatar" style="width:48px;height:48px;font-size:16px">${esc(iniciais(c.nome))}</span>
+    <div style="display:flex;gap:14px;align-items:center"><a href="/clientes" class="icon-btn">${icon('arrow-left')}</a><span class="avatar" style="width:48px;height:48px;font-size:16px">${esc(iniciais(c.nome))}</span>
       <div><h1>${esc(c.nome)}</h1><p>Cliente #${c.codigo || c.id} ${c.tipo && c.tipo !== 'Cliente' ? '· ' + badge(c.tipo, c.tipo === 'Fornecedor' ? 'info' : 'err') : ''}</p></div></div>
     <div class="actions">
       ${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">${icon('comment')} WhatsApp</a>` : ''}
@@ -151,15 +151,15 @@ function drawDetalhe() {
       </div>
       <div class="card-head" style="border-top:1px solid var(--line)"><h3>${icon('clock-rotate-left')} Histórico</h3></div>
       ${oss.length || vendas.length ? `<div class="table-wrap"><table class="tbl"><tbody>
-        ${oss.map((o) => `<tr class="click" data-href="#/os/${o.id}"><td><span class="badge b-gray mono">OS #${o.numero}</span></td><td><div class="cell-main">${esc(o.equipamento)}</div><div class="cell-sub">${fmtDate(o.data_inicial)}</div></td><td>${statusBadge(o.status)}</td><td class="right mono">${money(o.total)}</td></tr>`).join('')}
-        ${vendas.map((v) => `<tr class="click" data-href="#/vendas"><td><span class="badge b-info mono">Venda #${v.numero}</span></td><td><div class="cell-main">${(v.itens || []).length} item(ns)</div><div class="cell-sub">${fmtDate(v.data)}</div></td><td>${esc(v.forma_pagamento)}</td><td class="right mono">${money(v.total)}</td></tr>`).join('')}
+        ${oss.map((o) => `<tr class="click" data-href="/os/${o.numero}"><td><span class="badge b-gray mono">OS #${o.numero}</span></td><td><div class="cell-main">${esc(o.equipamento)}</div><div class="cell-sub">${fmtDate(o.data_inicial)}</div></td><td>${statusBadge(o.status)}</td><td class="right mono">${money(o.total)}</td></tr>`).join('')}
+        ${vendas.map((v) => `<tr class="click" data-href="/vendas"><td><span class="badge b-info mono">Venda #${v.numero}</span></td><td><div class="cell-main">${(v.itens || []).length} item(ns)</div><div class="cell-sub">${fmtDate(v.data)}</div></td><td>${esc(v.forma_pagamento)}</td><td class="right mono">${money(v.total)}</td></tr>`).join('')}
       </tbody></table></div>` : empty('Sem atendimentos registrados ainda.', 'folder-open')}
     </div>
   </div>`;
   el.querySelector('#edit').onclick = () => abrirFormCliente(c);
   el.querySelector('#portal').onclick = () => compartilharPortal(c.id, c.telefone);
   el.querySelector('#nova').onclick = () => abrirFormOS(null, c);
-  el.querySelectorAll('[data-href]').forEach((tr) => (tr.onclick = () => (location.hash = tr.dataset.href)));
+  el.querySelectorAll('[data-href]').forEach((tr) => (tr.onclick = () => (go(tr.dataset.href))));
 }
 
 export default {
