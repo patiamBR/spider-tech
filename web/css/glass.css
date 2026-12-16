@@ -288,3 +288,6 @@ input:focus, select:focus, textarea:focus { background: var(--glass-strong); bor
   .main { width: 100%; }
   .list-row .badge { flex: none; }
 }
+
+.c-link-area { justify-self: center; font-size: 13.5px; color: var(--muted); font-weight: 500; padding: 6px 12px; border-radius: 99px; background: var(--surface-2); }
+.c-link-area:hover { color: var(--text); }

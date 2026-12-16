@@ -25,7 +25,8 @@ const FRASE = {
   'Entregue': 'Equipamento entregue. Obrigado pela confiança!',
 };
 
-const main = document.getElementById('pMain');
+let main = document.getElementById('pMain');
+export const setMain = (el) => { main = el; ligarCliques(); };
 const token = decodeURIComponent(location.pathname.split('/')[2] || '');
 
 function erro(msg) {
@@ -72,11 +73,11 @@ function cardOS(o, emp, aberta) {
 
 export function render(d) {
   const emp = d.empresa || {};
-  document.getElementById('pEmpresa').textContent = emp.nome || 'Patrick Fernando Tecnologia';
-  document.title = `Acompanhe seu serviço — ${emp.nome || 'Patrick Fernando Tecnologia'}`;
+  if (document.getElementById('pEmpresa')) document.getElementById('pEmpresa').textContent = emp.nome || 'Patrick Fernando Tecnologia';
+  if (!window.__modoConta) document.title = `Acompanhe seu serviço — ${emp.nome || 'Patrick Fernando Tecnologia'}`;
   const falar = waLink(emp.whatsapp || emp.telefone, 'Olá! Vim pelo link de acompanhamento.');
   const fb = document.getElementById('pFalar');
-  if (falar) { fb.href = falar; fb.classList.remove('hidden'); }
+  if (falar && fb) { fb.href = falar; fb.classList.remove('hidden'); }
   const oss = d.os || [];
   const abertas = oss.filter((o) => !['Entregue'].includes(o.status));
   const fechadas = oss.filter((o) => o.status === 'Entregue');
@@ -85,8 +86,11 @@ export function render(d) {
       <p>${abertas.length ? `Você tem <strong>${abertas.length}</strong> ${abertas.length > 1 ? 'serviços em andamento' : 'serviço em andamento'}. Esta página se atualiza sozinha.` : 'Nenhum serviço em andamento no momento.'}</p></section>
     ${abertas.map((o, i) => cardOS(o, emp, i === 0)).join('')}
     ${fechadas.length ? `<h3 class="p-grupo">Serviços anteriores</h3>${fechadas.map((o) => cardOS(o, emp, false)).join('')}` : ''}
-    ${!oss.length ? `<div class="card p-empty"><i class="fa-solid fa-clipboard-check"></i><p>Assim que você deixar um equipamento conosco, ele aparece aqui.</p></div>` : ''}`;
-  document.getElementById('pFoot').innerHTML = `<strong>${esc(emp.nome || '')}</strong>${emp.endereco ? `<br>${esc(emp.endereco)}` : ''}${emp.telefone ? `<br>${esc(fmtPhone(emp.telefone))}` : ''}${emp.garantia ? `<details><summary>Termo de garantia</summary><p>${esc(emp.garantia)}</p></details>` : ''}`;
+    ${!oss.length ? `<div class="card p-empty"><i class="fa-solid fa-clipboard-check"></i><p>Assim que você deixar um equipamento conosco, ele aparece aqui.</p></div>` : ''}
+    ${(d.compras || []).length ? `<h3 class="p-grupo">Suas compras</h3><div class="card p-compras">${d.compras.map((v) => `<div class="p-compra"><div><strong>Pedido #${v.numero}</strong><small>${fmtDate(v.data)} · ${esc(v.forma || '')}</small><span>${(v.itens || []).map((i) => `${i.qtd}× ${esc(i.nome)}`).join(', ')}</span></div><b class="mono">${money(v.total)}</b></div>`).join('')}</div>` : ''}
+    ${!window.__modoConta && token ? `<a class="card p-conta" href="/minha-conta?t=${encodeURIComponent(token)}"><i class="fa-solid fa-user-plus"></i><div><strong>Crie sua conta</strong><span>Acompanhe todos os seus serviços e compras em um só lugar, com login e senha.</span></div><i class="fa-solid fa-chevron-right"></i></a>` : ''}`;
+  const foot = document.getElementById('pFoot');
+  if (foot) foot.innerHTML = `<strong>${esc(emp.nome || '')}</strong>${emp.endereco ? `<br>${esc(emp.endereco)}` : ''}${emp.telefone ? `<br>${esc(fmtPhone(emp.telefone))}` : ''}${emp.garantia ? `<details><summary>Termo de garantia</summary><p>${esc(emp.garantia)}</p></details>` : ''}`;
 }
 
 const fotoCache = new Map();
@@ -98,7 +102,7 @@ export function carregarFotos(ler) {
     if (u) img.src = u; else img.closest('.foto').classList.add('erro');
   });
 }
-main.addEventListener('click', (e) => {
+function ligarCliques() { if (!main || main.__lig) return; main.__lig = 1; main.addEventListener('click', (e) => {
   const im = e.target.closest('img[data-foto]');
   if (im?.src) { abrirFoto(im.src, im.dataset.leg); return; }
   const h = e.target.closest('.p-os-head');
@@ -106,9 +110,10 @@ main.addEventListener('click', (e) => {
   const card = h.parentElement;
   card.classList.toggle('open');
   h.setAttribute('aria-expanded', card.classList.contains('open'));
-});
+}); }
+ligarCliques();
 
-if (!window.__portalTeste) {
+if (!window.__portalTeste && !window.__modoConta) {
   if (!/^([a-z2-9]{10}|[A-Za-z0-9_-]{20,})$/.test(token)) erro('Confira se o link foi copiado inteiro.');
   else {
     const db = getFirestore(initializeApp(firebaseConfig));

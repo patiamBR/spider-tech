@@ -179,7 +179,7 @@ function setupShell() {
     const a = e.target.closest('a[href^="/"]');
     if (!a || a.target || a.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
     const href = a.getAttribute('href');
-    if (/^\/(c|acompanhe|img|css|js)\//.test(href)) return;
+    if (/^\/(c\/|acompanhe\/|img\/|css\/|js\/|minha-conta)/.test(href)) return;
     e.preventDefault();
     go(href);
   });
@@ -188,6 +188,7 @@ function setupShell() {
 let started = false;
 async function enter(user) {
   let perfil = await DB.read('usuarios', user.uid).catch(() => null);
+  if (!perfil && (await DB.read('contasClientes', user.uid).catch(() => null))) { location.href = '/minha-conta'; return; }
   if (!perfil || perfil.ativo === false) {
     await DB.logout();
     const err = $('#loginErro');

@@ -33,6 +33,18 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if membro();
     }
+    // Contas dos clientes (Área do Cliente). O cliente só vê e cria a própria conta;
+    // só pode se ligar a um link de acompanhamento que existe (quem tem o link já vê os dados).
+    match /contasClientes/{uid} {
+      allow read: if (signed() && request.auth.uid == uid) || membro();
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nome', 'telefone', 'email', 'token', 'vinculado', 'criadoEm'])
+        && (!('token' in request.resource.data) || exists(/databases/$(database)/documents/portal/$(request.resource.data.token)));
+      allow update: if membro() || (signed() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'telefone', 'token', 'vinculado'])
+        && (!('token' in request.resource.data) || exists(/databases/$(database)/documents/portal/$(request.resource.data.token))));
+      allow delete: if membro() || (signed() && request.auth.uid == uid);
+    }
     match /{col}/{id} {
       allow read, write: if membro() && col in ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas'];
     }

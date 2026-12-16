@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Minha conta — Patrick Fernando Tecnologia</title>
+  <meta name="theme-color" content="#c9ced6">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" type="image/svg+xml" href="/img/spider-logo.svg">
+  <link rel="apple-touch-icon" href="/img/spider-logo-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+  <link href="/css/app.css" rel="stylesheet">
+  <link href="/css/glass.css" rel="stylesheet">
+  <link href="/css/cliente.css" rel="stylesheet">
+  <script>window.__modoConta = 1;</script>
+</head>
+<body class="portal">
+  <header class="p-top">
+    <div class="p-brand"><img src="/img/spider-logo.svg" alt=""><span>Área do Cliente</span></div>
+    <div class="c-user hidden" id="cUser"><span id="cNome"></span><button class="btn btn-sm" id="cSair"><i class="fa-solid fa-arrow-right-from-bracket"></i> Sair</button></div>
+  </header>
+  <main class="p-main" id="cMain"><div class="p-loading"><div class="spinner"></div></div></main>
+  <footer class="p-foot">Patrick Fernando Tecnologia</footer>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script type="module" src="/js/conta.js"></script>
+</body>
+</html>

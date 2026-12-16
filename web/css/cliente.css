@@ -79,3 +79,18 @@
 .p-fotos-etapa { margin-bottom: 10px; }
 .p-fotos-etapa small { display: block; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
 .p-fotos-etapa .foto-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+
+/* Área do Cliente */
+.c-user { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.c-acesso { padding: 20px; display: grid; gap: 14px; }
+.c-abas { justify-self: start; }
+.c-acesso .form-grid { grid-template-columns: 1fr; }
+.c-acesso .full { grid-column: 1 / -1; }
+.p-conta { display: flex; align-items: center; gap: 14px; padding: 16px 18px; color: var(--text); }
+.p-conta > i:first-child { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--brand-a), var(--brand-b)); flex: none; }
+.p-conta div { flex: 1; display: grid; } .p-conta span { color: var(--muted); font-size: 13.5px; }
+.p-conta > i:last-child { color: var(--muted); }
+.p-compras { padding: 4px 18px; }
+.p-compra { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--hair); }
+.p-compra:last-child { border-bottom: 0; }
+.p-compra div { display: grid; min-width: 0; } .p-compra small, .p-compra span { color: var(--muted); font-size: 12.5px; }

@@ -54,7 +54,7 @@ const notify = (name) => {
   notifyTimer = setTimeout(() => listeners.forEach((fn) => fn(name)), 40);
 };
 
-export const COLS = ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'usuarios', 'config'];
+export const COLS = ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'usuarios', 'config', 'contasClientes'];
 
 export function startSync(onError) {
   for (const name of COLS) {

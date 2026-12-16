@@ -8,6 +8,10 @@
       ],
       "rewrites": [
         {
+          "source": "/minha-conta",
+          "destination": "/minha-conta.html"
+        },
+        {
           "source": "/c/**",
           "destination": "/cliente.html"
         },

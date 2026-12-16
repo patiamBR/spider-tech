@@ -1,8 +1,10 @@
 import * as DB from '../db.js';
-import { esc, icon, norm, fmtPhone, digits, waLink, formModal, paginate, pager, empty, badge, money, fmtDate, toast, go } from '../ui.js';
+import { esc, icon, norm, fmtPhone, digits, waLink, formModal, paginate, pager, empty, badge, money, fmtDate, toast, go, modal } from '../ui.js';
 import { removerComDesfazer, statusBadge } from '../state.js';
 import { iniciais } from './common.js';
 import { abrirFormOS, compartilharPortal } from './os.js';
+import { tokenDoCliente } from '../portal-sync.js';
+import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 
 const TIPOS = ['Cliente', 'Fornecedor', 'Cliente Bloqueado'];
 const UFS = ['', 'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
@@ -60,7 +62,48 @@ export async function abrirFormCliente(cli, onCreated) {
 
 let el, st = { q: '', tipo: 'Todos', page: 1 }, detalheId = null;
 
+function drawPendentes() {
+  const box = el.querySelector('#pendentes');
+  if (!box) return;
+  const pend = DB.all('contasClientes').filter((c) => !c.token);
+  box.innerHTML = pend.length ? `<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>${icon('user-clock')} Contas criadas pelo site aguardando vínculo (${pend.length})</h3></div>
+    ${pend.map((c) => `<div class="list-row"><span class="avatar sm">${esc(iniciais(c.nome))}</span><div class="grow"><div class="cell-main">${esc(c.nome)}</div><div class="cell-sub">${esc(fmtPhone(c.telefone))} · ${esc(c.email)}</div></div>
+      <button class="btn btn-sm btn-primary" data-vincular="${c.id}">${icon('link')} Vincular</button></div>`).join('')}</div>` : '';
+  box.onclick = (e) => { const b = e.target.closest('[data-vincular]'); if (b) vincularConta(DB.get('contasClientes', b.dataset.vincular)); };
+}
+
+// Liga a conta do site a uma ficha de cliente (existente ou nova)
+function vincularConta(conta) {
+  const sugest = clientesOrdenados().find((c) => digits(c.telefone).slice(-8) && digits(c.telefone).slice(-8) === digits(conta.telefone).slice(-8));
+  let escolhido = sugest || null;
+  const m = modal({
+    title: `Vincular conta de ${conta.nome}`,
+    body: `<p class="muted" style="margin-top:0">${esc(conta.email)} · ${esc(fmtPhone(conta.telefone))}</p>
+      <label class="field"><span>Ficha do cliente</span><div class="ac"><input id="vq" autocomplete="off" placeholder="Buscar cliente" value="${esc(sugest?.nome || '')}"></div>
+      <small class="muted" id="vinfo">${sugest ? 'Sugestão pelo telefone: ' + esc(clienteSub(sugest)) : ''}</small></label>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn" data-novo>${icon('user-plus')} Criar ficha nova</button><button class="btn btn-primary" data-ok>${icon('link')} Vincular</button>`,
+  });
+  const vq = m.el.querySelector('#vq');
+  autocomplete(vq, { source: clientesOrdenados, label: (c) => c.nome, sub: clienteSub, onPick: (c) => { escolhido = c; vq.value = c.nome; m.el.querySelector('#vinfo').textContent = clienteSub(c); } });
+  vq.addEventListener('input', () => { if (escolhido && vq.value !== escolhido.nome) escolhido = null; });
+  const ligar = async (cli) => {
+    const t = await tokenDoCliente(cli.id);
+    await DB.upd('contasClientes', conta.id, { token: t, clienteId: cli.id, vinculado: true });
+    if (!cli.email && conta.email) await DB.upd('clientes', cli.id, { email: conta.email });
+    toast(`Conta de ${conta.nome} vinculada.`);
+    m.close();
+  };
+  m.el.querySelector('[data-ok]').onclick = () => { if (!escolhido) { vq.classList.add('invalid'); toast('Escolha a ficha do cliente.', 'err'); return; } ligar(escolhido); };
+  m.el.querySelector('[data-novo]').onclick = async () => {
+    const codigo = await DB.nextNumber('clientes');
+    const cli = { nome: conta.nome, telefone: conta.telefone, email: conta.email, tipo: 'Cliente', codigo, nomeBusca: norm(conta.nome) };
+    await DB.put('clientes', String(codigo), cli);
+    await ligar({ id: String(codigo), ...cli });
+  };
+}
+
 function drawLista() {
+  drawPendentes();
   const all = DB.all('clientes');
   const q = norm(st.q.trim());
   const qd = digits(st.q);
@@ -90,6 +133,7 @@ function mountLista() {
   el.innerHTML = `
   <div class="page-head"><div><h1>Clientes</h1><p>Cadastro de clientes e fornecedores.</p></div>
     <div class="actions"><button class="btn btn-primary" id="novo">${icon('user-plus')} Novo cliente</button></div></div>
+  <div id="pendentes"></div>
   <div class="card">
     <div class="toolbar"><div class="search">${icon('magnifying-glass')}<input id="q" placeholder="Buscar por nome, telefone, CPF ou e-mail" value="${esc(st.q)}"></div><div class="chips" id="chips"></div></div>
     <div id="lista"></div>
@@ -165,5 +209,5 @@ function drawDetalhe() {
 export default {
   title: 'Clientes',
   mount(e, params) { el = e; detalheId = params[0] || null; detalheId ? drawDetalhe() : mountLista(); },
-  refresh(name) { if (!['clientes', 'os', 'vendas'].includes(name)) return; detalheId ? drawDetalhe() : drawLista(); },
+  refresh(name) { if (!['clientes', 'os', 'vendas', 'contasClientes'].includes(name)) return; detalheId ? drawDetalhe() : drawLista(); },
 };
