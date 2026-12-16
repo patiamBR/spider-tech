@@ -6,6 +6,8 @@ import { abrirFormCliente } from './clientes.js';
 import { imprimirOS, enviarPDFOS } from './imprimir.js';
 import { tokenDoCliente, linkPortal, publicarAgora } from '../portal-sync.js';
 import { comprimir, ETAPAS_FOTO, abrirFoto } from '../fotos.js';
+import { pixPayload, pixConfigurado } from '../pix.js';
+import { qrPNG } from '../qr.js';
 
 const EQUIPAMENTOS = ['Notebook', 'Computador Desktop', 'Smartphone', 'Tablet', 'Impressora', 'Monitor', 'Console', 'Outro'];
 const addDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
@@ -180,28 +182,63 @@ async function mudarStatus(o, status) {
 
 function faturar(o, { taxa = false } = {}) {
   // taxa: orçamento recusado — cobra só a taxa de análise, sem baixar estoque
-  const t = taxa ? { total: taxaAnalise() } : totaisOS(o);
+  const base = taxa ? taxaAnalise() : totaisOS(o).total;
+  const emp = state.empresa || DB.get('config', 'empresa') || {};
+  const temPix = pixConfigurado(emp);
+  const cli = DB.get('clientes', o.clienteId) || {};
+  const fone = cli.telefone || o.clienteTelefone;
   const m = modal({
     title: taxa ? `Taxa de análise — OS #${o.numero}` : `Faturar OS #${o.numero}`,
-    body: `<p>Lança <strong>${money(t.total)}</strong> como receita no financeiro${taxa ? ' (orçamento não aprovado)' : ' e dá baixa no estoque dos produtos usados'}.</p>
-      <div class="form-grid"><label class="field"><span>Forma de pagamento</span><select id="fp">${FORMAS_PGTO.map((f) => `<option>${f}</option>`).join('')}</select></label>
-      <label class="field"><span>Situação</span><select id="fs"><option value="Pago">Recebido agora</option><option value="Pendente">A receber</option></select></label>
-      <label class="field"><span>Data</span><input id="fd" type="date" value="${today()}"></label></div>`,
+    body: `<p style="margin-top:0">Lança a receita no financeiro${taxa ? ' (orçamento não aprovado)' : ' e dá baixa no estoque dos produtos usados'}.</p>
+      <div class="form-grid">
+        <label class="field"><span>Valor (R$)</span><input id="fv" type="number" step="0.01" min="0" inputmode="decimal" value="${base.toFixed(2)}"></label>
+        <label class="field"><span>Desconto (R$)</span><input id="fdesc" type="number" step="0.01" min="0" inputmode="decimal" value="0" placeholder="0,00"></label>
+        <label class="field"><span>Forma de pagamento</span><select id="fp">${FORMAS_PGTO.map((f) => `<option ${f === 'Pix' && temPix ? 'selected' : ''}>${f}</option>`).join('')}</select></label>
+        <label class="field"><span>Situação</span><select id="fs"><option value="Pago">Recebido agora</option><option value="Pendente">A receber</option></select></label>
+        <label class="field"><span>Data</span><input id="fd" type="date" value="${today()}"></label>
+      </div>
+      <div class="fat-tot"><span>Total a receber</span><strong class="mono" id="ftot"></strong></div>
+      <div id="fpix"></div>`,
     foot: `<button class="btn" data-close>Agora não</button><button class="btn btn-ok" data-ok>${icon('check')} Faturar</button>`,
   });
-  m.el.querySelector('[data-ok]').onclick = async () => {
-    const forma = m.el.querySelector('#fp').value, status = m.el.querySelector('#fs').value, data = m.el.querySelector('#fd').value || today();
+  const $ = (s) => m.el.querySelector(s);
+  const valores = () => { const v = Math.max(0, num($('#fv').value)); const d = Math.min(v, Math.max(0, num($('#fdesc').value))); return { v, d, total: Math.round((v - d) * 100) / 100 }; };
+  const atualizar = () => {
+    const { total } = valores();
+    $('#ftot').textContent = money(total);
+    $('[data-ok]').disabled = !(total >= 0) || !$('#fv').value;
+    const box = $('#fpix');
+    if ($('#fp').value !== 'Pix') { box.innerHTML = ''; return; }
+    if (!temPix) { box.innerHTML = `<p class="muted" style="margin:12px 0 0">${icon('circle-info')} Cadastre sua chave Pix em <a href="/configuracoes" data-close>Configurações</a> para gerar o QR Code aqui.</p>`; return; }
+    if (total <= 0) { box.innerHTML = ''; return; }
+    const cod = pixPayload(emp, total, `OS${o.numero}`, `OS ${o.numero}`);
+    const msg = `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Segue o Pix da OS #${o.numero} no valor de ${money(total)}.\n\nPix copia e cola:\n${cod}`;
+    const wa = waLink(fone, msg);
+    box.innerHTML = `<div class="fat-pix"><img src="${qrPNG(cod, 6)}" alt="QR Code Pix de ${money(total)}"><div class="acts">
+      <strong>Pix de ${money(total)}</strong><span class="muted">O cliente lê com o app do banco; o valor já vem preenchido.</span>
+      <button type="button" class="btn btn-sm" id="fcopia">${icon('copy')} Copiar código Pix</button>
+      ${wa ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(wa)}"><i class="fa-brands fa-whatsapp"></i> Enviar Pix ao cliente</a>` : ''}
+      <code>${esc(cod)}</code></div></div>`;
+    $('#fcopia').onclick = async () => { try { await navigator.clipboard.writeText(cod); toast('Código Pix copiado.'); } catch { toast('Não foi possível copiar.', 'err'); } };
+  };
+  ['#fv', '#fdesc', '#fp'].forEach((s) => $(s).addEventListener('input', atualizar));
+  $('#fp').addEventListener('change', atualizar);
+  atualizar();
+  $('[data-ok]').onclick = async () => {
+    const forma = $('#fp').value, status = $('#fs').value, data = $('#fd').value || today();
+    const { v, d, total } = valores();
+    $('[data-ok]').disabled = true;
     const b = DB.batch();
     b.set(DB.doc(DB.collection(DB.db, 'financeiro')), {
-      tipo: 'Receita', descricao: `${taxa ? 'Taxa de análise — ' : ''}OS #${o.numero} — ${o.equipamento} (${o.clienteNome})`, categoria: 'Ordem de Serviço', valor: t.total,
-      data_vencimento: data, data_pagamento: status === 'Pago' ? data : '', status, forma_pagamento: forma, clienteId: o.clienteId, osId: o.id,
+      tipo: 'Receita', descricao: `${taxa ? 'Taxa de análise — ' : ''}OS #${o.numero} — ${o.equipamento} (${o.clienteNome})`, categoria: 'Ordem de Serviço', valor: total,
+      valor_bruto: v, desconto: d, data_vencimento: data, data_pagamento: status === 'Pago' ? data : '', status, forma_pagamento: forma, clienteId: o.clienteId, osId: o.id,
       criadoEm: DB.serverTimestamp(),
     });
     if (!taxa) for (const it of o.itens || []) if (it.tipo === 'produto' && it.refId && DB.get('produtos', it.refId)) b.update(DB.doc(DB.db, 'produtos', it.refId), { estoque: DB.increment(-it.qtd) });
-    b.update(DB.doc(DB.db, 'os', o.id), { faturado: true, forma_pagamento: forma, historico: [...(o.historico || []), { em: new Date().toISOString(), por: state.user.nome, txt: `${taxa ? 'Taxa de análise cobrada' : 'Faturada'}: ${money(t.total)} (${forma})` }] });
-    await b.commit();
-    toast('OS faturada e lançada no financeiro.');
-    m.close();
+    const txt = `${taxa ? 'Taxa de análise cobrada' : 'Faturada'}: ${money(total)}${d ? ` (valor ${money(v)} − desconto ${money(d)})` : ''} (${forma})`;
+    b.update(DB.doc(DB.db, 'os', o.id), { faturado: true, forma_pagamento: forma, valor_faturado: total, desconto_faturamento: d, historico: [...(o.historico || []), { em: new Date().toISOString(), por: state.user.nome, txt }] });
+    try { await b.commit(); toast(taxa ? 'Taxa lançada no financeiro.' : 'OS faturada e lançada no financeiro.'); m.close(); }
+    catch (e) { console.error(e); toast('Não foi possível faturar.', 'err'); $('[data-ok]').disabled = false; }
   };
 }
 

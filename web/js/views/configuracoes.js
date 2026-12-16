@@ -1,6 +1,8 @@
 import * as DB from '../db.js';
 import { esc, icon, formFields, readForm, toast, formModal, modal, fmtPhone, badge, empty } from '../ui.js';
 import { state, isAdmin } from '../state.js';
+import { pixPayload, validarChave, normalizarChave } from '../pix.js';
+import { qrPNG } from '../qr.js';
 
 const CAMPOS_EMPRESA = [
   { name: 'nome_fantasia', label: 'Nome fantasia', required: true },
@@ -97,6 +99,18 @@ export default {
           <form id="femp" class="card-body">${formFields(CAMPOS_EMPRESA, emp)}
           <div class="actions" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" ${isAdmin() ? '' : 'disabled title="Somente administradores"'}>${icon('check')} Salvar</button></div></form></div>
         <div class="grid" style="align-content:start">
+          <div class="card"><div class="card-head"><h3>${icon('qrcode')} Pix para recebimentos</h3></div>
+            <form id="fpix" class="card-body">
+              <p class="muted" style="margin-top:0">Ao faturar uma OS com Pix, o sistema gera o QR Code com o valor já preenchido.</p>
+              <div class="form-grid">
+                <label class="field full"><span>Tipo de chave</span><select name="pix_tipo">${[['celular', 'Celular'], ['cpf', 'CPF ou CNPJ'], ['email', 'E-mail'], ['aleatoria', 'Chave aleatória']].map(([v, l]) => `<option value="${v}" ${emp.pix_tipo === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+                <label class="field full"><span>Chave Pix</span><input name="pix_chave" value="${esc(emp.pix_chave || '')}" placeholder="Ex.: (67) 99665-1458" autocomplete="off"></label>
+                <label class="field full"><span>Nome do recebedor (como no banco)</span><input name="pix_nome" maxlength="25" value="${esc(emp.pix_nome || '')}" placeholder="Patrick Fernando"></label>
+                <label class="field full"><span>Cidade</span><input name="pix_cidade" maxlength="15" value="${esc(emp.pix_cidade || emp.cidade || '')}" placeholder="Campo Grande"></label>
+              </div>
+              <div id="pixPrev" class="pix-prev"></div>
+              <div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" ${isAdmin() ? '' : 'disabled title="Somente administradores"'}>${icon('check')} Salvar Pix</button></div>
+            </form></div>
           <div class="card"><div class="card-head"><h3>${icon('users-gear')} Usuários</h3>${isAdmin() ? `<button class="btn btn-sm" id="novoU">${icon('plus')} Novo</button>` : ''}</div><div id="usuarios"></div></div>
           <div class="card"><div class="card-head"><h3>${icon('database')} Backup</h3></div><div class="card-body">
             <p class="muted" style="margin-top:0">Uma cópia completa (com fotos) é feita sozinha todo dia de madrugada e guardada por 30 dias fora do Firebase. Aqui você baixa na hora os dados (clientes, OS, vendas, financeiro…) em um arquivo JSON.</p>
@@ -109,6 +123,24 @@ export default {
       if (!isAdmin()) return;
       await DB.put('config', 'empresa', readForm(ev.target, CAMPOS_EMPRESA));
       toast('Dados da empresa salvos.');
+    };
+    const fpix = el.querySelector('#fpix');
+    const lerPix = () => Object.fromEntries(['pix_tipo', 'pix_chave', 'pix_nome', 'pix_cidade'].map((k) => [k, fpix.elements[k].value.trim()]));
+    const prever = () => {
+      const p = lerPix(), box = el.querySelector('#pixPrev');
+      if (!p.pix_chave) { box.innerHTML = ''; return; }
+      if (!validarChave(p.pix_tipo, p.pix_chave)) { box.innerHTML = `<p class="pix-erro">${icon('triangle-exclamation')} Chave inválida para o tipo escolhido.</p>`; return; }
+      box.innerHTML = `<img src="${qrPNG(pixPayload({ ...emp, ...p }, 1, 'TESTE'), 5)}" alt="QR Code de teste"><div><strong>Teste de R$ 1,00</strong><span>Chave: ${esc(normalizarChave(p.pix_tipo, p.pix_chave))}</span><span>Leia com o app do banco para conferir o nome antes de usar (não precisa pagar).</span></div>`;
+    };
+    fpix.oninput = prever; prever();
+    fpix.onsubmit = async (ev) => {
+      ev.preventDefault();
+      if (!isAdmin()) return;
+      const p = lerPix();
+      if (p.pix_chave && !validarChave(p.pix_tipo, p.pix_chave)) { toast('Confira a chave Pix.', 'err'); return; }
+      await DB.put('config', 'empresa', p);
+      Object.assign(emp, p);
+      toast('Chave Pix salva.');
     };
     el.querySelector('#novoU')?.addEventListener('click', novoUsuario);
     el.querySelector('#usuarios').onclick = (ev) => { const b = ev.target.closest('[data-edit]'); if (b) editarUsuario(DB.get('usuarios', b.dataset.edit)); };
