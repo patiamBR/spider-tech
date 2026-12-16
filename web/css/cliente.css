@@ -103,3 +103,12 @@
 .p-ck li small { margin-left: auto; font-weight: 600; }
 .p-ck li.ok i, .p-ck li.ok small { color: #16a34a; }
 .p-ck li.df i, .p-ck li.df small { color: #dc2626; }
+.p-viewer { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: rgba(15,17,22,.72); backdrop-filter: blur(6px); }
+.p-viewer-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); background: #15171c; color: #fff; }
+.p-viewer-bar strong { margin-right: auto; font-size: 16px; }
+.p-viewer-bar .btn { min-height: 40px; }
+.p-viewer iframe { flex: 1; width: 100%; border: 0; background: #e9ebef; }
+.p-viewer-bar .btn { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.18); display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
+.p-viewer-bar .btn:hover { background: rgba(255,255,255,.2); }
+.p-viewer-bar [data-pdf] { background: #c8223a; border-color: #c8223a; }
+.p-viewer-bar [data-fechar] { width: 40px; padding: 0; justify-content: center; font-size: 18px; }

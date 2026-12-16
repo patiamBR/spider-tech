@@ -4,7 +4,7 @@ import { getFirestore, doc, onSnapshot } from '/vendor/firebase/firebase-firesto
 import { firebaseConfig } from './config.js';
 import { esc, money, fmtDate, waLink, fmtPhone } from './ui.js';
 import { ETAPAS_FOTO, abrirFoto } from './fotos.js';
-import { gerarPDF } from './pdf.js';
+import { gerarPDF, CSS as CSS_DOC } from './pdf.js';
 import { getDoc, setDoc, serverTimestamp } from '/vendor/firebase/firebase-firestore.js';
 
 const ETAPAS = [
@@ -71,7 +71,7 @@ function cardOS(o, emp, aberta) {
         <div class="p-acts"><button class="btn btn-primary" data-acao="aprovar"><i class="fa-solid fa-check"></i> Aprovar orçamento</button><button class="btn" data-acao="recusar"><i class="fa-solid fa-xmark"></i> Não aprovar</button></div>
       </div>` : ''}
       <div class="p-acts">
-        ${(o.itens || []).length ? `<button class="btn" data-pdf="${o.numero}"><i class="fa-solid fa-file-pdf"></i> ${PRE.includes(o.status) ? 'Orçamento em PDF' : 'OS em PDF'}</button>` : ''}
+        ${(o.itens || []).length ? `<button class="btn" data-ver="${o.numero}"><i class="fa-solid fa-eye"></i> Ver ${PRE.includes(o.status) ? 'orçamento' : 'OS'}</button><button class="btn" data-pdf="${o.numero}"><i class="fa-solid fa-file-pdf"></i> Baixar PDF</button>` : ''}
         ${duvida ? `<a class="btn" href="${esc(duvida)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Tirar dúvida</a>` : ''}
       </div>
     </div>
@@ -164,6 +164,28 @@ function docPortal(o, emp, nome) {
     ${o.garantia_dias ? `<h3>Garantia — ${o.garantia_dias} dias</h3>${emp.garantia ? `<div class="leg">${esc(emp.garantia)}</div>` : ''}` : ''}
     <div class="foot">Documento gerado em ${new Date().toLocaleString('pt-BR')} pela página de acompanhamento</div></div>`;
 }
+// Visualizar: mostra o mesmo documento do PDF numa janela por cima da página (funciona em qualquer celular)
+function verDocumento(numero) {
+  const d = dadosAtuais || {};
+  const o = (d.os || []).find((x) => String(x.numero) === String(numero));
+  if (!o) return;
+  const titulo = `${PRE.includes(o.status) ? 'Orçamento' : 'OS'} #${o.numero}`;
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet"><style>${CSS_DOC}
+    body{background:#e9ebef}.pg{background:#fff;max-width:190mm;width:auto;margin:16px auto;padding:22px;border-radius:10px;box-shadow:0 6px 30px rgba(0,0,0,.12)}
+    @media(max-width:640px){.pg{margin:0;border-radius:0;padding:16px}.top{flex-direction:column}.num{text-align:left}.grid,.ck{grid-template-columns:1fr}.tot{width:100%}th,td{padding:6px 4px}}</style></head>
+    <body>${docPortal(o, d.empresa || {}, d.contato?.nome || d.cliente)}</body></html>`;
+  const v = document.createElement('div');
+  v.className = 'p-viewer';
+  v.innerHTML = `<div class="p-viewer-bar"><strong>${esc(titulo)}</strong><button class="btn btn-sm" data-pdf="${o.numero}"><i class="fa-solid fa-download"></i> Baixar PDF</button><button class="btn btn-sm" data-fechar aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div><iframe title="${esc(titulo)}"></iframe>`;
+  v.querySelector('iframe').srcdoc = html;
+  const fechar = () => { v.remove(); document.body.style.overflow = ''; removeEventListener('keydown', esc_); };
+  const esc_ = (e) => { if (e.key === 'Escape') fechar(); };
+  v.addEventListener('click', (e) => { if (e.target.closest('[data-fechar]')) fechar(); const b = e.target.closest('[data-pdf]'); if (b) baixarPDF(b); });
+  addEventListener('keydown', esc_);
+  document.body.appendChild(v); document.body.style.overflow = 'hidden';
+}
+
 async function baixarPDF(btn) {
   const d = dadosAtuais || {};
   const o = (d.os || []).find((x) => String(x.numero) === btn.dataset.pdf);
@@ -187,6 +209,8 @@ async function baixarPDF(btn) {
 function ligarCliques() { if (!main || main.__lig) return; main.__lig = 1; main.addEventListener('click', (e) => {
   const pdf = e.target.closest('[data-pdf]');
   if (pdf) { baixarPDF(pdf); return; }
+  const ver = e.target.closest('[data-ver]');
+  if (ver) { verDocumento(ver.dataset.ver); return; }
   const ac = e.target.closest('[data-acao]');
   if (ac) { responder(ac); return; }
   const im = e.target.closest('img[data-foto]');
