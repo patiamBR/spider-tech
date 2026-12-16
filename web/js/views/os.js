@@ -1,6 +1,6 @@
 import * as DB from '../db.js';
 import { esc, icon, norm, money, num, fmtDate, today, modal, toast, empty, paginate, pager, waLink, fmtPhone, confirmar, formFields, go } from '../ui.js';
-import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, tecnicos, taxaAnalise, PRE_APROVACAO, garantiaOS } from '../state.js';
+import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, tecnicos, taxaAnalise, PRE_APROVACAO, garantiaOS, CHECKLISTS, CHECKLIST_NOMES, checklistPadrao } from '../state.js';
 import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 import { abrirFormCliente } from './clientes.js';
 import { imprimirOS, enviarPDFOS } from './imprimir.js';
@@ -323,9 +323,32 @@ function drawAba(o, t) {
   } else if (aba === 'fotos') {
     drawFotos(o, body);
   } else if (aba === 'laudo') {
-    body.innerHTML = `<div class="card-body"><label class="field"><span>Laudo técnico / diagnóstico</span><textarea id="laudo" rows="8" placeholder="Descreva o diagnóstico, o que foi feito e recomendações.">${esc(o.laudo || '')}</textarea></label>
-      <div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn btn-primary" id="salvaLaudo">${icon('check')} Salvar laudo</button></div></div>`;
-    body.querySelector('#salvaLaudo').onclick = async () => { await DB.upd('os', o.id, { laudo: body.querySelector('#laudo').value.trim() }); toast('Laudo salvo.'); };
+    // Checklist de testes: o técnico marca OK ou Defeito em cada item (sem marcar = não testado)
+    let tipo = o.checklist?.tipo ?? checklistPadrao(o.equipamento);
+    let res = { ...(o.checklist?.itens || {}) };
+    const desenhar = () => {
+      const itens = CHECKLISTS[tipo] || [];
+      const n = (v) => itens.filter((i) => res[i] === v).length;
+      body.innerHTML = `<div class="card-body">
+        <div class="ck-head"><div><strong>Checklist de testes</strong><div class="cell-sub">${itens.length ? `${n('ok')} OK · ${n('defeito')} com defeito · ${itens.length - n('ok') - n('defeito')} não testado(s)` : 'Escolha o tipo de equipamento para ver os testes.'}</div></div>
+          <div class="ck-tools"><select id="ckTipo" class="input-sm"><option value="">Sem checklist</option>${Object.entries(CHECKLIST_NOMES).map(([k, v]) => `<option value="${k}" ${k === tipo ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          ${itens.length ? `<button class="btn btn-sm" id="ckTodos">${icon('check-double')} Marcar todos OK</button><button class="btn btn-sm" id="ckLimpar">${icon('eraser')} Limpar</button>` : ''}</div></div>
+        ${itens.length ? `<div class="ck-lista">${itens.map((i) => `<div class="ck-item ${res[i] || ''}"><span>${esc(i)}</span><div class="ck-bts" role="group" aria-label="${esc(i)}">
+          <button type="button" class="ck-b ok ${res[i] === 'ok' ? 'on' : ''}" data-ck="${esc(i)}" data-v="ok" aria-pressed="${res[i] === 'ok'}">${icon('check')} OK</button>
+          <button type="button" class="ck-b defeito ${res[i] === 'defeito' ? 'on' : ''}" data-ck="${esc(i)}" data-v="defeito" aria-pressed="${res[i] === 'defeito'}">${icon('xmark')} Defeito</button></div></div>`).join('')}</div>` : ''}
+        <label class="field" style="margin-top:16px"><span>Laudo técnico / diagnóstico</span><textarea id="laudo" rows="7" placeholder="Descreva o diagnóstico, o que foi feito e recomendações.">${esc(body.querySelector('#laudo')?.value ?? o.laudo ?? '')}</textarea></label>
+        <div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn btn-primary" id="salvaLaudo">${icon('check')} Salvar laudo</button></div></div>`;
+      body.querySelector('#ckTipo').onchange = (e) => { tipo = e.target.value; desenhar(); };
+      body.querySelector('#ckTodos')?.addEventListener('click', () => { itens.forEach((i) => { if (res[i] !== 'defeito') res[i] = 'ok'; }); desenhar(); });
+      body.querySelector('#ckLimpar')?.addEventListener('click', () => { res = {}; desenhar(); });
+      body.querySelectorAll('[data-ck]').forEach((b) => { b.onclick = () => { const k = b.dataset.ck; res[k] = res[k] === b.dataset.v ? undefined : b.dataset.v; if (!res[k]) delete res[k]; desenhar(); }; });
+      body.querySelector('#salvaLaudo').onclick = async () => {
+        const validos = Object.fromEntries(Object.entries(res).filter(([k]) => (CHECKLISTS[tipo] || []).includes(k)));
+        await DB.upd('os', o.id, { laudo: body.querySelector('#laudo').value.trim(), checklist: tipo ? { tipo, itens: validos } : null });
+        toast('Laudo salvo.');
+      };
+    };
+    desenhar();
   } else {
     const h = (o.historico || []).slice().reverse();
     body.innerHTML = h.length ? h.map((x) => `<div class="list-row"><span class="ic t-info" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center">${icon('clock')}</span><div class="grow"><div class="cell-main">${esc(x.txt)}</div><div class="cell-sub">${new Date(x.em).toLocaleString('pt-BR')} · ${esc(x.por || '')}</div></div></div>`).join('') : empty('Sem histórico.', 'clock');

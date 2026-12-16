@@ -57,6 +57,7 @@ function cardOS(o, emp, aberta) {
       ${o.previsao && passo < 4 ? `<div class="p-info"><i class="fa-regular fa-calendar"></i> Previsão de entrega: <strong>${fmtDate(o.previsao)}</strong></div>` : ''}
       ${garantiaAte ? `<div class="p-info ${naGarantia ? 'ok' : ''}"><i class="fa-solid fa-shield-halved"></i> ${naGarantia ? 'Em garantia até' : 'Garantia encerrada em'} <strong>${fmtDate(garantiaAte)}</strong></div>` : ''}
       <div class="p-sec"><h4>Defeito informado</h4><p>${esc(o.defeito || '—')}</p></div>
+      ${o.checklist?.itens?.length ? `<div class="p-sec"><h4>Testes realizados</h4><ul class="p-ck">${o.checklist.itens.map((i) => `<li class="${i.v === 'ok' ? 'ok' : 'df'}"><i class="fa-solid fa-${i.v === 'ok' ? 'circle-check' : 'circle-xmark'}"></i>${esc(i.n)}<small>${i.v === 'ok' ? 'OK' : 'Defeito'}</small></li>`).join('')}</ul></div>` : ''}
       ${o.laudo ? `<div class="p-sec"><h4>Laudo técnico</h4><p>${esc(o.laudo)}</p></div>` : ''}
       ${(o.fotos || []).length ? `<div class="p-sec"><h4>Fotos do seu equipamento</h4>${ETAPAS_FOTO.filter(([k]) => o.fotos.some((f) => f.etapa === k)).map(([k, nome]) => `<div class="p-fotos-etapa"><small>${nome}</small><div class="foto-grid">${o.fotos.filter((f) => f.etapa === k).map((f) => `<figure class="foto"><img alt="" data-foto="${esc(f.id)}" data-leg="${nome} · OS #${o.numero}"></figure>`).join('')}</div></div>`).join('')}</div>` : ''}
       ${itens.length ? `<div class="p-sec"><h4>Orçamento</h4><div class="p-itens">

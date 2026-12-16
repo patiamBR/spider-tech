@@ -2,7 +2,7 @@
 // O documento é montado numa página própria (iframe), sem o visual do sistema por trás.
 import * as DB from '../db.js';
 import { esc, money, fmtDate, fmtPhone, waLink, modal, toast, icon } from '../ui.js';
-import { state, taxaAnalise, PRE_APROVACAO } from '../state.js';
+import { state, taxaAnalise, PRE_APROVACAO, CHECKLISTS, CHECKLIST_NOMES } from '../state.js';
 import { totaisOS } from './os.js';
 import { tokenDoCliente, linkPortal } from '../portal-sync.js';
 import { qrPNG } from '../qr.js';
@@ -29,6 +29,7 @@ td{padding:7px 8px;border-bottom:1px solid #eceef1}td.r,th.r{text-align:right;wh
 .sign{display:flex;gap:40px;margin-top:46px}.sign div{flex:1;border-top:1px solid #1d2129;text-align:center;padding-top:5px;font-size:10.5px}
 .qr{display:flex;gap:12px;align-items:center;margin-top:16px;padding:10px 12px;border:1px solid #e3e5e9;border-radius:10px}.qr img{width:84px;height:84px}.qr b{display:block;font-size:12px}.qr span{color:#5b616b;font-size:10.5px;word-break:break-all}
 .sign img{height:54px;display:block;margin:0 auto -4px;object-fit:contain}
+.ck{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;background:#f4f5f7;border-radius:10px;padding:8px 12px}.ck div{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid #e6e8ec}.ck b{font-size:10.5px}.ck .ok{color:#15803d}.ck .df{color:#b91c1c}.ck .nt{color:#8a909a;font-weight:400}
 .foot{margin-top:18px;text-align:center;color:#8a909a;font-size:9.5px}
 @page{size:A4;margin:10mm}
 `;
@@ -70,6 +71,7 @@ function docOS(o, x = {}) {
       <div><b>Equipamento</b> ${esc(o.equipamento)}</div><div><b>Marca/modelo</b> ${esc(o.marcaModelo || '—')}</div>
       <div><b>Série/IMEI</b> ${esc(o.serial || '—')}</div><div><b>Acessórios</b> ${esc(o.acessorios || '—')}</div></div>
     <h3>Defeito relatado</h3><div class="box">${esc(o.defeito || '—')}</div>
+    ${(() => { const c = o.checklist; const it = c && CHECKLISTS[c.tipo]; if (!it || !Object.keys(c.itens || {}).length) return ''; return `<h3>Checklist de testes — ${esc(CHECKLIST_NOMES[c.tipo])}</h3><div class="ck">${it.map((i) => { const v = c.itens[i]; return `<div><span>${esc(i)}</span><b class="${v === 'ok' ? 'ok' : v === 'defeito' ? 'df' : 'nt'}">${v === 'ok' ? '✓ OK' : v === 'defeito' ? '✗ Defeito' : 'Não testado'}</b></div>`; }).join('')}</div>`; })()}
     ${o.laudo ? `<h3>Laudo técnico</h3><div class="box">${esc(o.laudo)}</div>` : ''}
     ${itens.length ? `<h3>${orc ? 'Orçamento' : 'Produtos e serviços'}</h3><table><thead><tr><th>Descrição</th><th class="r">Qtd</th><th class="r">Unitário</th><th class="r">Subtotal</th></tr></thead><tbody>
       ${itens.map((i) => `<tr><td>${esc(i.nome)}<div class="leg">${i.tipo === 'produto' ? 'Peça / produto' : 'Serviço'}</div></td><td class="r">${i.qtd}</td><td class="r">${money(i.preco)}</td><td class="r">${money(i.qtd * i.preco)}</td></tr>`).join('')}

@@ -44,3 +44,12 @@ export const tecnicos = () => DB.all('usuarios').filter((u) => u.ativo !== false
 // Taxa de análise/orçamento cobrada se o cliente não aprovar o serviço (Configurações; padrão R$ 50).
 export const taxaAnalise = () => { const v = Number(state.empresa?.taxa_analise); return Number.isFinite(v) && state.empresa?.taxa_analise !== '' && state.empresa?.taxa_analise != null ? v : 50; };
 export const PRE_APROVACAO = ['Orçamento', 'Aguardando Análise', 'Aguardando Aprovação'];
+
+// Checklist de testes do laudo técnico, por tipo de equipamento. Resultado: 'ok' | 'defeito' (ausente = não testado)
+export const CHECKLISTS = {
+  notebook: ['Liga e inicializa', 'Tela (imagem, manchas, pixels)', 'Dobradiças e carcaça', 'Teclado', 'Touchpad', 'Bateria (carga e saúde)', 'Carregador e conector de energia', 'Portas USB', 'Saída de vídeo (HDMI)', 'Wi-Fi', 'Bluetooth', 'Webcam', 'Microfone', 'Alto-falantes', 'Entrada de fone', 'Armazenamento (saúde SSD/HD)', 'Memória RAM', 'Temperatura e ventoinha', 'Sistema operacional'],
+  pc: ['Liga e inicializa', 'Fonte de alimentação', 'Placa-mãe', 'Processador (temperatura)', 'Memória RAM', 'Armazenamento (saúde SSD/HD)', 'Placa de vídeo', 'Saídas de vídeo', 'Portas USB frontais', 'Portas USB traseiras', 'Rede cabeada', 'Wi-Fi', 'Áudio', 'Coolers e ventoinhas', 'Botões power e reset', 'Sistema operacional'],
+  console: ['Liga e inicializa', 'Imagem pela saída HDMI', 'Leitor de disco', 'Armazenamento', 'Controle (botões e analógicos)', 'Pareamento do controle', 'Portas USB', 'Wi-Fi e rede', 'Bluetooth', 'Ventoinha e temperatura', 'Fonte de energia', 'Atualização do sistema', 'Teste de jogo prolongado'],
+};
+export const CHECKLIST_NOMES = { notebook: 'Notebook', pc: 'Computador (PC)', console: 'Console' };
+export const checklistPadrao = (equip) => /note|ultrab|macbook/i.test(equip || '') ? 'notebook' : /console|playstation|ps[2-5]|xbox|nintendo|switch/i.test(equip || '') ? 'console' : /desk|comput|pc\b|gabinete/i.test(equip || '') ? 'pc' : '';

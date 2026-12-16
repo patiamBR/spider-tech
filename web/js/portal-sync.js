@@ -37,6 +37,7 @@ function resumo(clienteId) {
       .map((v) => ({ numero: v.numero, data: v.data || '', forma: v.forma_pagamento || '', total: v.total || 0, itens: (v.itens || []).map((i) => ({ nome: i.nome, qtd: i.qtd })) })),
     os: oss.map((o) => ({
       numero: o.numero, status: o.status, equipamento: o.equipamento || '', modelo: o.marcaModelo || '', defeito: o.defeito || '', laudo: o.laudo || '',
+      checklist: o.checklist?.tipo ? { nome: { notebook: 'Notebook', pc: 'Computador (PC)', console: 'Console' }[o.checklist.tipo] || '', itens: Object.entries(o.checklist.itens || {}).map(([n, v]) => ({ n, v })) } : null,
       entrada: o.data_inicial || '', previsao: o.data_final || '', conclusao: o.data_conclusao || '', garantia_dias: o.garantia_dias || 0,
       fotos: (o.fotos || []).map((f) => ({ id: f.id, etapa: f.etapa })),
       assinaturas: o.assinaturas || {},

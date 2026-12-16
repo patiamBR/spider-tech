@@ -300,3 +300,19 @@ input:focus, select:focus, textarea:focus { background: var(--glass-strong); bor
 .ass-pe { display: flex; justify-content: space-between; align-items: center; color: #374151; }
 .ass-canvas { width: 100%; aspect-ratio: 3 / 1; background: #fff; border: 1px solid var(--line); border-radius: 12px; touch-action: none; display: block; }
 @media (max-width: 600px) { .ass-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Checklist do laudo */
+.ck-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.ck-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ck-tools select { min-height: 36px; border-radius: 10px; padding: 0 10px; border: 1px solid var(--line); background: var(--surface, rgba(255,255,255,.6)); color: inherit; font: inherit; }
+.ck-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ck-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.35); }
+.ck-item.ok { border-color: rgba(22,163,74,.45); background: rgba(22,163,74,.08); }
+.ck-item.defeito { border-color: rgba(220,38,38,.5); background: rgba(220,38,38,.08); }
+.ck-item > span { min-width: 0; font-size: 14px; }
+.ck-bts { display: flex; gap: 6px; flex: none; }
+.ck-b { min-height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.ck-b.ok.on { background: #16a34a; border-color: #16a34a; color: #fff; }
+.ck-b.defeito.on { background: #dc2626; border-color: #dc2626; color: #fff; }
+@media (max-width: 1100px) { .ck-lista { grid-template-columns: minmax(0, 1fr); } }
+[data-theme="dark"] .ck-item { background: rgba(255,255,255,.03); }
