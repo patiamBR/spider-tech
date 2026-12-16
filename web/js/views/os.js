@@ -231,12 +231,14 @@ function faturar(o, { taxa = false } = {}) {
     }
     if (total <= 0) { box.innerHTML = ''; return; }
     const cod = pixPayload(emp, total, `OS${o.numero}`, `OS ${o.numero}`);
-    const msg = `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Segue o Pix da OS #${o.numero} no valor de ${money(total)}.\n\nPix copia e cola:\n${cod}`;
-    const wa = waLink(fone, msg);
+    // Duas mensagens, como os bancos fazem: o aviso com o valor e, separado, só o código (o cliente toca e segura para copiar)
+    const aviso = waLink(fone, `Olá, ${String(o.clienteNome || '').split(' ')[0]}! O valor da OS #${o.numero} ficou em *${money(total)}*. Vou te enviar a seguir o Pix copia e cola, é só copiar a próxima mensagem e colar no app do seu banco (Pix › Copia e cola).`);
+    const soCodigo = waLink(fone, cod);
     box.innerHTML = `<div class="fat-pix"><img src="${qrPNG(cod, 6)}" alt="QR Code Pix de ${money(total)}"><div class="acts">
       <strong>Pix de ${money(total)}</strong><span class="muted">O cliente lê com o app do banco; o valor já vem preenchido.</span>
       <button type="button" class="btn btn-sm" id="fcopia">${icon('copy')} Copiar código Pix</button>
-      ${wa ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(wa)}"><i class="fa-brands fa-whatsapp"></i> Enviar Pix ao cliente</a>` : ''}
+      ${soCodigo ? `<a class="btn btn-sm btn-ok" target="_blank" rel="noopener" href="${esc(soCodigo)}"><i class="fa-brands fa-whatsapp"></i> Enviar Pix copia e cola</a>
+      <a class="btn btn-sm" target="_blank" rel="noopener" href="${esc(aviso)}">${icon('comment')} Enviar aviso com o valor</a>` : ''}
       <code>${esc(cod)}</code></div></div>`;
     $('#fcopia').onclick = async () => { try { await navigator.clipboard.writeText(cod); toast('Código Pix copiado.'); } catch { toast('Não foi possível copiar.', 'err'); } };
   };
