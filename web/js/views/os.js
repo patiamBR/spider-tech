@@ -6,7 +6,7 @@ import { abrirFormCliente } from './clientes.js';
 import { imprimirOS, enviarPDFOS } from './imprimir.js';
 import { tokenDoCliente, linkPortal, publicarAgora } from '../portal-sync.js';
 import { comprimir, ETAPAS_FOTO, abrirFoto } from '../fotos.js';
-import { pixPayload, pixConfigurado } from '../pix.js';
+import { pixPayload, pixConfigurado, validarChave } from '../pix.js';
 import { qrPNG } from '../qr.js';
 
 const EQUIPAMENTOS = ['Notebook', 'Computador Desktop', 'Smartphone', 'Tablet', 'Impressora', 'Monitor', 'Console', 'Outro'];
@@ -183,8 +183,8 @@ async function mudarStatus(o, status) {
 function faturar(o, { taxa = false } = {}) {
   // taxa: orçamento recusado — cobra só a taxa de análise, sem baixar estoque
   const base = taxa ? taxaAnalise() : totaisOS(o).total;
-  const emp = state.empresa || DB.get('config', 'empresa') || {};
-  const temPix = pixConfigurado(emp);
+  let emp = state.empresa || DB.get('config', 'empresa') || {};
+  let temPix = pixConfigurado(emp);
   const cli = DB.get('clientes', o.clienteId) || {};
   const fone = cli.telefone || o.clienteTelefone;
   const m = modal({
@@ -208,8 +208,27 @@ function faturar(o, { taxa = false } = {}) {
     $('#ftot').textContent = money(total);
     $('[data-ok]').disabled = !(total >= 0) || !$('#fv').value;
     const box = $('#fpix');
-    if ($('#fp').value !== 'Pix') { box.innerHTML = ''; return; }
-    if (!temPix) { box.innerHTML = `<p class="muted" style="margin:12px 0 0">${icon('circle-info')} Cadastre sua chave Pix em <a href="/configuracoes" data-close>Configurações</a> para gerar o QR Code aqui.</p>`; return; }
+    // O QR Code aparece sempre (o cliente pode pagar por Pix qualquer que seja a forma marcada)
+    if (!temPix) {
+      if (box.querySelector('#pxForm')) return;
+      box.innerHTML = state.user?.admin ? `<form id="pxForm" class="fat-pix-cad"><strong>${icon('qrcode')} Cadastre sua chave Pix para gerar o QR Code</strong>
+        <div class="form-grid"><label class="field"><span>Tipo</span><select name="pix_tipo"><option value="celular">Celular</option><option value="cpf">CPF ou CNPJ</option><option value="email">E-mail</option><option value="aleatoria">Aleatória</option></select></label>
+        <label class="field"><span>Chave</span><input name="pix_chave" required autocomplete="off"></label>
+        <label class="field"><span>Nome do recebedor</span><input name="pix_nome" maxlength="25" required value="${esc(emp.pix_nome || '')}"></label>
+        <label class="field"><span>Cidade</span><input name="pix_cidade" maxlength="15" required value="${esc(emp.pix_cidade || emp.cidade || 'Campo Grande')}"></label></div>
+        <div class="actions" style="justify-content:flex-end"><button class="btn btn-sm btn-primary">${icon('check')} Salvar chave e gerar QR Code</button></div></form>`
+        : `<p class="muted" style="margin:12px 0 0">${icon('circle-info')} A chave Pix ainda não foi cadastrada. Peça ao administrador para cadastrá-la em Configurações.</p>`;
+      box.querySelector('#pxForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const f = ev.target, px = Object.fromEntries(['pix_tipo', 'pix_chave', 'pix_nome', 'pix_cidade'].map((k) => [k, f.elements[k].value.trim()]));
+        if (!validarChave(px.pix_tipo, px.pix_chave)) { toast('Chave inválida para o tipo escolhido.', 'err'); return; }
+        try { await DB.put('config', 'empresa', px); } catch (e) { console.error(e); toast('Não foi possível salvar a chave.', 'err'); return; }
+        emp = { ...emp, ...px }; state.empresa = emp; temPix = true;
+        toast('Chave Pix salva.');
+        atualizar();
+      });
+      return;
+    }
     if (total <= 0) { box.innerHTML = ''; return; }
     const cod = pixPayload(emp, total, `OS${o.numero}`, `OS ${o.numero}`);
     const msg = `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Segue o Pix da OS #${o.numero} no valor de ${money(total)}.\n\nPix copia e cola:\n${cod}`;
