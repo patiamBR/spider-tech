@@ -4,6 +4,7 @@ import { getFirestore, doc, onSnapshot } from '/vendor/firebase/firebase-firesto
 import { firebaseConfig } from './config.js';
 import { esc, money, fmtDate, waLink, fmtPhone } from './ui.js';
 import { ETAPAS_FOTO, abrirFoto } from './fotos.js';
+import { gerarPDF } from './pdf.js';
 import { getDoc, setDoc, serverTimestamp } from '/vendor/firebase/firebase-firestore.js';
 
 const ETAPAS = [
@@ -70,6 +71,7 @@ function cardOS(o, emp, aberta) {
         <div class="p-acts"><button class="btn btn-primary" data-acao="aprovar"><i class="fa-solid fa-check"></i> Aprovar orçamento</button><button class="btn" data-acao="recusar"><i class="fa-solid fa-xmark"></i> Não aprovar</button></div>
       </div>` : ''}
       <div class="p-acts">
+        ${(o.itens || []).length ? `<button class="btn" data-pdf="${o.numero}"><i class="fa-solid fa-file-pdf"></i> ${PRE.includes(o.status) ? 'Orçamento em PDF' : 'OS em PDF'}</button>` : ''}
         ${duvida ? `<a class="btn" href="${esc(duvida)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Tirar dúvida</a>` : ''}
       </div>
     </div>
@@ -77,8 +79,10 @@ function cardOS(o, emp, aberta) {
 }
 
 let tokenAtual = '';
+let dadosAtuais = null;
 export function render(d) {
   tokenAtual = d.__token || token;
+  dadosAtuais = d;
   const emp = d.empresa || {};
   if (document.getElementById('pEmpresa')) document.getElementById('pEmpresa').textContent = emp.nome || 'Patrick Fernando Tecnologia';
   if (!window.__modoConta) document.title = `Acompanhe seu serviço — ${emp.nome || 'Patrick Fernando Tecnologia'}`;
@@ -137,7 +141,52 @@ async function responder(btn) {
     else { alert('Não foi possível enviar. Verifique a internet e tente de novo.'); box.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
   }
 }
+// ---------- PDF do orçamento / OS (gerado no aparelho do cliente) ----------
+const PRE = ['Orçamento', 'Aguardando Análise', 'Aguardando Aprovação'];
+function docPortal(o, emp, nome) {
+  const orc = PRE.includes(o.status);
+  const itens = o.itens || [];
+  const sub = itens.reduce((t, i) => t + i.qtd * i.preco, 0);
+  const ck = o.checklist?.itens || [];
+  return `<div class="pg">
+    <div class="top"><div class="emp"><img src="${location.origin}/img/spider-logo-512.png" alt=""><div><h1>${esc(emp.nome || 'Patrick Fernando Tecnologia')}</h1>
+      ${emp.endereco ? `<div>${esc(emp.endereco)}</div>` : ''}<div>${esc([emp.telefone && fmtPhone(emp.telefone), emp.whatsapp && 'WhatsApp ' + fmtPhone(emp.whatsapp)].filter(Boolean).join(' · '))}</div></div></div>
+      <div class="num"><span class="tag">${orc ? 'Orçamento' : 'Ordem de serviço'}</span><h2>OS #${o.numero}</h2><div>Entrada ${fmtDate(o.entrada)}${o.previsao ? ' · Previsão ' + fmtDate(o.previsao) : ''} · ${esc(o.status)}</div></div></div>
+    <h3>Cliente</h3><div class="box">${esc(nome || '—')}</div>
+    <h3>Equipamento</h3><div class="grid"><div><b>Equipamento</b> ${esc(o.equipamento)}</div><div><b>Marca/modelo</b> ${esc(o.modelo || '—')}</div></div>
+    <h3>Defeito relatado</h3><div class="box">${esc(o.defeito || '—')}</div>
+    ${ck.length ? `<h3>Testes realizados${o.checklist.nome ? ' — ' + esc(o.checklist.nome) : ''}</h3><div class="ck">${ck.map((i) => `<div><span>${esc(i.n)}</span><b class="${i.v === 'ok' ? 'ok' : 'df'}">${i.v === 'ok' ? '✓ OK' : '✗ Defeito'}</b></div>`).join('')}</div>` : ''}
+    ${o.laudo ? `<h3>Laudo técnico</h3><div class="box">${esc(o.laudo)}</div>` : ''}
+    <h3>${orc ? 'Orçamento' : 'Produtos e serviços'}</h3><table><thead><tr><th>Descrição</th><th class="r">Qtd</th><th class="r">Unitário</th><th class="r">Subtotal</th></tr></thead><tbody>
+      ${itens.map((i) => `<tr><td>${esc(i.nome)}</td><td class="r">${i.qtd}</td><td class="r">${money(i.preco)}</td><td class="r">${money(i.qtd * i.preco)}</td></tr>`).join('')}</tbody></table>
+    <div class="tot"><div><span>Subtotal</span><span>${money(sub)}</span></div>${o.desconto ? `<div><span>Desconto</span><span>− ${money(o.desconto)}</span></div>` : ''}<div class="g"><span>Total</span><span>${money(o.total)}</span></div></div>
+    ${orc && emp.taxa > 0 ? `<div class="aviso"><b>Taxa de análise:</b> a análise técnica e o orçamento custam <b>${money(emp.taxa)}</b>, cobrados somente se o serviço não for aprovado.</div>` : ''}
+    ${o.garantia_dias ? `<h3>Garantia — ${o.garantia_dias} dias</h3>${emp.garantia ? `<div class="leg">${esc(emp.garantia)}</div>` : ''}` : ''}
+    <div class="foot">Documento gerado em ${new Date().toLocaleString('pt-BR')} pela página de acompanhamento</div></div>`;
+}
+async function baixarPDF(btn) {
+  const d = dadosAtuais || {};
+  const o = (d.os || []).find((x) => String(x.numero) === btn.dataset.pdf);
+  if (!o) return;
+  const txt = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Gerando PDF…';
+  try {
+    const blob = await gerarPDF(docPortal(o, d.empresa || {}, d.contato?.nome || d.cliente));
+    const nome = `${PRE.includes(o.status) ? 'Orcamento' : 'OS'}-${o.numero}.pdf`;
+    const file = new File([blob], nome, { type: 'application/pdf' });
+    // No celular abre "compartilhar/salvar"; no computador baixa direto
+    if (navigator.canShare?.({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      try { await navigator.share({ files: [file], title: nome }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch (e) { console.error(e); alert('Não foi possível gerar o PDF. Verifique a internet e tente de novo.'); }
+  finally { btn.disabled = false; btn.innerHTML = txt; }
+}
+
 function ligarCliques() { if (!main || main.__lig) return; main.__lig = 1; main.addEventListener('click', (e) => {
+  const pdf = e.target.closest('[data-pdf]');
+  if (pdf) { baixarPDF(pdf); return; }
   const ac = e.target.closest('[data-acao]');
   if (ac) { responder(ac); return; }
   const im = e.target.closest('img[data-foto]');
