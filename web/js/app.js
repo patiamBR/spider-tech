@@ -179,7 +179,7 @@ function setupShell() {
     const a = e.target.closest('a[href^="/"]');
     if (!a || a.target || a.hasAttribute('download') || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
     const href = a.getAttribute('href');
-    if (/^\/(c\/|acompanhe\/|img\/|css\/|js\/|minha-conta)/.test(href)) return;
+    if (/^\/(c\/|acompanhe\/|img\/|css\/|js\/|app\/|minha-conta)/.test(href)) return;
     e.preventDefault();
     go(href);
   });
