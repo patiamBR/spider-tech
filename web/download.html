@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Baixar o app para Android — Patrick Fernando Tecnologia</title>
+  <meta name="description" content="App do sistema Patrick Fernando Tecnologia para Android.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#111318">
+  <link rel="icon" type="image/svg+xml" href="/img/spider-logo.svg">
+  <link rel="apple-touch-icon" href="/img/spider-logo-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/vendor/fa/css/all.min.css" rel="stylesheet">
+  <link href="/css/site.css" rel="stylesheet">
+  <style>
+    .dl { min-height: 100vh; display: grid; place-items: center; padding: 40px 20px; position: relative; overflow: hidden; }
+    .dl::before { content: ""; position: absolute; inset: -30% -20% auto auto; width: 640px; height: 640px; background: radial-gradient(closest-side, rgba(200,34,58,.22), transparent); pointer-events: none; }
+    .dl-card { position: relative; width: min(560px, 100%); text-align: center; padding: 44px 32px; border-radius: 28px; background: var(--card); border: 1px solid var(--line); }
+    .dl-ic { width: 112px; height: 112px; margin: 0 auto 22px; border-radius: 28px; background: #1b1e25; border: 1px solid var(--line); display: grid; place-items: center; }
+    .dl-ic img { width: 62px; }
+    .dl h1 { font-size: clamp(28px, 6vw, 38px); letter-spacing: -1px; }
+    .dl-sub { color: var(--sub); margin: 10px 0 28px; }
+    .dl .btn-lg { width: 100%; }
+    .dl-meta { color: var(--sub); font-size: 14px; margin-top: 12px; }
+    .dl-passos { text-align: left; margin: 30px 0 0; padding: 22px 22px 22px 44px; border-radius: 18px; background: rgba(0,0,0,.2); border: 1px solid var(--line); color: var(--sub); font-size: 15px; }
+    .dl-passos li { margin: 6px 0; } .dl-passos strong { color: var(--txt); }
+    .dl-qr { display: none; margin-top: 26px; gap: 18px; align-items: center; text-align: left; padding: 16px; border-radius: 18px; border: 1px solid var(--line); }
+    .dl-qr img { width: 120px; height: 120px; border-radius: 10px; background: #fff; flex: none; }
+    .dl-qr p { margin: 0; color: var(--sub); font-size: 14px; }
+    @media (hover: hover) and (pointer: fine) { .dl-qr { display: flex; } }
+    .dl-voltar { display: inline-block; margin-top: 24px; color: var(--sub); font-size: 14px; }
+    .dl-voltar:hover { color: var(--txt); }
+  </style>
+</head>
+<body>
+  <main class="dl">
+    <div class="dl-card">
+      <div class="dl-ic"><img src="/img/spider-logo.svg" alt="" class="inv"></div>
+      <h1>App para Android</h1>
+      <p class="dl-sub">O sistema da Patrick Fernando Tecnologia no seu celular, com o ícone na tela inicial. Ele se atualiza sozinho: não precisa baixar de novo a cada mudança.</p>
+      <a class="btn btn-brand btn-lg" id="baixar" href="https://api.morganapro.com.br/uploads/patrickfernando-app/patrick-fernando-1.0-1.apk" download><i class="fa-brands fa-android"></i> Baixar o app (Android)</a>
+      <div class="dl-meta">Versão 1.0 · 3,1 MB · Android 6 ou mais novo</div>
+      <ol class="dl-passos">
+        <li>Toque em <strong>Baixar o app</strong> e confirme o download.</li>
+        <li>Abra o arquivo baixado (<strong>patrick-fernando-1.0-1.apk</strong>).</li>
+        <li>Se o Android pedir, toque em <strong>Configurações › Permitir desta fonte</strong> e volte.</li>
+        <li>Toque em <strong>Instalar</strong> e depois em <strong>Abrir</strong>. Entre com seu e-mail e senha.</li>
+      </ol>
+      <div class="dl-qr"><img id="qr" alt="QR Code desta página"><p><strong style="color:var(--txt)">Está no computador?</strong><br>Aponte a câmera do celular para o código para abrir esta página nele.</p></div>
+      <a class="dl-voltar" href="/login"><i class="fa-solid fa-arrow-left"></i> Voltar para o sistema</a>
+    </div>
+  </main>
+  <script type="module">
+    import { qrPNG } from '/js/qr.js';
+    document.getElementById('qr').src = qrPNG(location.origin + '/download', 5);
+  </script>
+</body>
+</html>

@@ -40,7 +40,7 @@ function draw() {
   el.innerHTML = `
   <div class="page-head">
     <div><h1>${saud}${nome ? ', ' + esc(nome) : ''}</h1><p>Resumo da loja em ${new Date().toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}.</p></div>
-    <div class="actions"><a class="btn" href="/pdv">${icon('cash-register')} Abrir PDV</a><button class="btn btn-primary" id="dNovaOs">${icon('plus')} Nova OS</button></div>
+    <div class="actions">${window.Capacitor ? '' : `<a class="btn app-android" href="/download" title="Baixar o app para Android"><i class="fa-brands fa-android"></i> App Android</a>`}<a class="btn" href="/pdv">${icon('cash-register')} Abrir PDV</a><button class="btn btn-primary" id="dNovaOs">${icon('plus')} Nova OS</button></div>
   </div>
   <div class="grid g-4">
     <a class="card stat" href="/os"><div class="ic t-brand">${icon('screwdriver-wrench')}</div><div><small>OS em aberto</small><strong>${abertas.length}</strong></div></a>
