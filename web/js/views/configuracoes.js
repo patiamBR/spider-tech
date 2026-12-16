@@ -1,0 +1,125 @@
+import * as DB from '../db.js';
+import { esc, icon, formFields, readForm, toast, formModal, modal, fmtPhone, badge, empty } from '../ui.js';
+import { state, isAdmin } from '../state.js';
+
+const CAMPOS_EMPRESA = [
+  { name: 'nome_fantasia', label: 'Nome fantasia', required: true },
+  { name: 'razao_social', label: 'Razão social' },
+  { name: 'cnpj', label: 'CNPJ' },
+  { name: 'email', label: 'E-mail', type: 'email' },
+  { name: 'telefone', label: 'Telefone' },
+  { name: 'whatsapp', label: 'WhatsApp' },
+  { name: 'endereco', label: 'Endereço', full: true },
+  { name: 'cidade', label: 'Cidade' },
+  { name: 'uf', label: 'UF' },
+  { name: 'cep', label: 'CEP' },
+  { name: 'termo_garantia', label: 'Termo de garantia (sai impresso na OS)', type: 'textarea', full: true, rows: 5 },
+];
+
+const CAMPOS_USUARIO = [
+  { name: 'nome', label: 'Nome', required: true, full: true },
+  { name: 'cargo', label: 'Cargo', type: 'select', options: ['Administrador', 'Técnico', 'Atendente', 'Vendedor'] },
+  { name: 'telefone', label: 'Telefone' },
+];
+
+export function abrirMinhaConta() {
+  const u = state.user;
+  const m = modal({
+    title: 'Minha conta',
+    body: `<p><strong>${esc(u.nome)}</strong><br><span class="muted">${esc(u.email)} · ${esc(u.cargo || '')}</span></p>
+      <h4 style="margin:18px 0 10px">Trocar senha</h4>
+      <form id="fs" class="form-grid"><label class="field full"><span>Senha atual</span><input name="atual" type="password" autocomplete="current-password"></label>
+      <label class="field"><span>Nova senha</span><input name="nova" type="password" autocomplete="new-password" minlength="8"></label>
+      <label class="field"><span>Repita a nova senha</span><input name="nova2" type="password" autocomplete="new-password"></label></form>`,
+    foot: `<button class="btn" data-close>Fechar</button><button class="btn btn-primary" data-ok>${icon('key')} Trocar senha</button>`,
+  });
+  m.el.querySelector('[data-ok]').onclick = async () => {
+    const f = m.el.querySelector('#fs');
+    const { atual, nova, nova2 } = Object.fromEntries(['atual', 'nova', 'nova2'].map((k) => [k, f.elements[k].value]));
+    if (nova.length < 8) return toast('A nova senha precisa ter pelo menos 8 caracteres.', 'err');
+    if (nova !== nova2) return toast('As senhas não conferem.', 'err');
+    try { await DB.trocarSenha(atual, nova); toast('Senha alterada.'); m.close(); }
+    catch (e) { toast(e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' ? 'Senha atual incorreta.' : 'Não foi possível trocar a senha.', 'err'); }
+  };
+}
+
+let el;
+
+function drawUsuarios() {
+  const box = el.querySelector('#usuarios');
+  if (!box) return;
+  const us = DB.all('usuarios').sort((a, b) => (a.nome || '').localeCompare(b.nome || ''));
+  box.innerHTML = us.length ? us.map((u) => `<div class="list-row"><span class="avatar sm">${esc((u.nome || '?')[0].toUpperCase())}</span>
+    <div class="grow"><div class="cell-main">${esc(u.nome)} ${u.admin ? badge('Admin', 'brand') : ''} ${u.ativo === false ? badge('Inativo', 'err') : ''}</div><div class="cell-sub">${esc(u.email)} · ${esc(u.cargo || '')}${u.telefone ? ' · ' + esc(fmtPhone(u.telefone)) : ''}</div></div>
+    ${isAdmin() ? `<button class="icon-btn" data-edit="${u.id}" title="Editar">${icon('pen')}</button>` : ''}</div>`).join('') : empty('Nenhum usuário.', 'users');
+}
+
+function editarUsuario(u) {
+  const proprio = u.id === state.user.uid;
+  formModal({
+    title: `Editar ${u.nome}`,
+    fields: [...CAMPOS_USUARIO, ...(proprio ? [] : [{ name: 'ativo', label: 'Acesso', type: 'select', options: [['sim', 'Liberado'], ['nao', 'Bloqueado']] }, { name: 'admin', label: 'Administrador', type: 'select', options: [['nao', 'Não'], ['sim', 'Sim']] }])],
+    data: { ...u, ativo: u.ativo === false ? 'nao' : 'sim', admin: u.admin ? 'sim' : 'nao' },
+    async onSave(d) {
+      if (!proprio) { d.ativo = d.ativo === 'sim'; d.admin = d.admin === 'sim'; }
+      await DB.upd('usuarios', u.id, d);
+      toast('Usuário atualizado.');
+    },
+  });
+}
+
+function novoUsuario() {
+  formModal({
+    title: 'Novo usuário',
+    fields: [...CAMPOS_USUARIO, { name: 'email', label: 'E-mail de acesso', type: 'email', required: true }, { name: 'senha', label: 'Senha inicial (mín. 8)', required: true }],
+    data: { cargo: 'Técnico' },
+    saveLabel: 'Criar acesso',
+    async onSave(d) {
+      if (d.senha.length < 8) throw new Error('A senha precisa ter pelo menos 8 caracteres.');
+      let uid;
+      try { uid = await DB.criarLogin(d.email, d.senha); }
+      catch (e) { throw new Error(e.code === 'auth/email-already-in-use' ? 'Este e-mail já tem acesso.' : 'Não foi possível criar o acesso.'); }
+      await DB.put('usuarios', uid, { nome: d.nome, cargo: d.cargo, telefone: d.telefone, email: d.email, ativo: true, admin: d.cargo === 'Administrador' });
+      toast(`Acesso criado para ${d.email}.`);
+    },
+  });
+}
+
+export default {
+  title: 'Configurações',
+  mount(e) {
+    el = e;
+    const emp = DB.get('config', 'empresa') || {};
+    el.innerHTML = `<div class="page-head"><div><h1>Configurações</h1><p>Dados da empresa, usuários e backup.</p></div></div>
+      <div class="grid g-3">
+        <div class="card span-2"><div class="card-head"><h3>${icon('building')} Dados da empresa</h3></div>
+          <form id="femp" class="card-body">${formFields(CAMPOS_EMPRESA, emp)}
+          <div class="actions" style="justify-content:flex-end;margin-top:16px"><button class="btn btn-primary" ${isAdmin() ? '' : 'disabled title="Somente administradores"'}>${icon('check')} Salvar</button></div></form></div>
+        <div class="grid" style="align-content:start">
+          <div class="card"><div class="card-head"><h3>${icon('users-gear')} Usuários</h3>${isAdmin() ? `<button class="btn btn-sm" id="novoU">${icon('plus')} Novo</button>` : ''}</div><div id="usuarios"></div></div>
+          <div class="card"><div class="card-head"><h3>${icon('database')} Backup</h3></div><div class="card-body">
+            <p class="muted" style="margin-top:0">Baixa todos os dados (clientes, OS, vendas, financeiro…) em um arquivo JSON.</p>
+            <button class="btn btn-block" id="backup">${icon('download')} Baixar backup</button></div></div>
+          <div class="card"><div class="card-head"><h3>${icon('user-shield')} Minha conta</h3></div><div class="card-body"><button class="btn btn-block" id="conta">${icon('key')} Trocar minha senha</button></div></div>
+        </div>
+      </div>`;
+    el.querySelector('#femp').onsubmit = async (ev) => {
+      ev.preventDefault();
+      if (!isAdmin()) return;
+      await DB.put('config', 'empresa', readForm(ev.target, CAMPOS_EMPRESA));
+      toast('Dados da empresa salvos.');
+    };
+    el.querySelector('#novoU')?.addEventListener('click', novoUsuario);
+    el.querySelector('#usuarios').onclick = (ev) => { const b = ev.target.closest('[data-edit]'); if (b) editarUsuario(DB.get('usuarios', b.dataset.edit)); };
+    el.querySelector('#conta').onclick = abrirMinhaConta;
+    el.querySelector('#backup').onclick = () => {
+      const dados = Object.fromEntries(DB.COLS.map((c) => [c, DB.all(c)]));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ geradoEm: new Date().toISOString(), ...dados }, null, 1)], { type: 'application/json' }));
+      a.download = `spidertech-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    };
+    drawUsuarios();
+  },
+  refresh(name) { if (name === 'usuarios') drawUsuarios(); },
+};

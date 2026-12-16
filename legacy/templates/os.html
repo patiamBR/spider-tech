@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block header %}Ordens de Serviço{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between mb-3">
+    <form class="d-flex gap-2" method="GET">
+        <select name="status" class="form-select" onchange="this.form.submit()">
+            <option value="">Todos os Status</option>
+            {% for st in ['Aguardando Análise', 'Em Andamento', 'Aguardando Peças', 'Aguardando Aprovação', 'Finalizado'] %}
+            <option value="{{ st }}" {% if status_filtro == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+        </select>
+    </form>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalAddOS">
+        <i class="fa-solid fa-plus"></i> Nova OS
+    </button>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>#</th><th>Cliente</th><th>Equipamento</th><th>Status</th><th>Prioridade</th><th>Valor</th><th>Ações</th></tr></thead>
+            <tbody>
+                {% for o in ordens %}
+                <tr>
+                    <td>{{ o.id }}</td>
+                    <td>{{ o.cliente_nome }}</td>
+                    <td>{{ o.equipamento }}</td>
+                    <td><span class="badge bg-primary">{{ o.status }}</span></td>
+                    <td>{{ o.prioridade }}</td>
+                    <td>R$ {{ '%.2f'|format(o.valor_total) }}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalEditOS{{ o.id }}">
+                            <i class="fa-solid fa-pen"></i>
+                        </button>
+                    </td>
+                </tr>
+                <div class="modal fade" id="modalEditOS{{ o.id }}" tabindex="-1">
+                    <div class="modal-dialog">
+                        <form class="modal-content" method="POST" action="{{ url_for('os_editar', id=o.id) }}">
+                            <div class="modal-header"><h5 class="modal-title">Editar OS #{{ o.id }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label">Status</label>
+                                    <select name="status" class="form-select">
+                                        {% for st in ['Aguardando Análise', 'Em Andamento', 'Aguardando Peças', 'Aguardando Aprovação', 'Finalizado'] %}
+                                        <option value="{{ st }}" {% if o.status == st %}selected{% endif %}>{{ st }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="mb-3"><label class="form-label">Laudo Técnico</label><textarea name="laudo_tecnico" class="form-control" rows="3">{{ o.laudo_tecnico or '' }}</textarea></div>
+                                <div class="mb-3"><label class="form-label">Valor Total (R$)</label><input type="number" step="0.01" name="valor_total" class="form-control" value="{{ o.valor_total }}"></div>
+                            </div>
+                            <div class="modal-footer"><button class="btn btn-primary">Atualizar</button></div>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="modalAddOS" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="POST" action="{{ url_for('os_adicionar') }}">
+            <div class="modal-header"><h5 class="modal-title">Nova Ordem de Serviço</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Cliente</label>
+                    <select name="cliente_id" class="form-select" required>
+                        {% for c in clientes %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3"><label class="form-label">Equipamento</label><input type="text" name="equipamento" class="form-control" required></div>
+                <div class="mb-3"><label class="form-label">Defeito Relatado</label><textarea name="defeito" class="form-control" rows="2"></textarea></div>
+                <div class="mb-3">
+                    <label class="form-label">Prioridade</label>
+                    <select name="prioridade" class="form-select"><option>Normal</option><option>Emergência</option></select>
+                </div>
+                <div class="mb-3"><label class="form-label">Valor Estimado (R$)</label><input type="number" step="0.01" name="valor_total" class="form-control" value="0"></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-primary">Criar OS</button></div>
+        </form>
+    </div>
+</div>
+{% endblock %}

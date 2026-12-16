@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+{% block header %}Dashboard Geral{% endblock %}
+{% block content %}
+<!-- KPIs Liquid Glass -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card">
+            <div>
+                <div class="text-muted small fw-semibold text-uppercase tracking-wider">Receitas (Mês)</div>
+                <div class="fs-3 fw-bold text-success mt-1">R$ {{ '%.2f'|format(stats.receitas) }}</div>
+                <div class="small text-muted mt-1"><i class="fa-solid fa-arrow-trend-up text-success me-1"></i>Faturamento consolidado</div>
+            </div>
+            <div class="kpi-icon" style="background: rgba(16, 185, 129, 0.12); color: #10b981;">
+                <i class="fa-solid fa-arrow-trend-up"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card">
+            <div>
+                <div class="text-muted small fw-semibold text-uppercase tracking-wider">Despesas (Mês)</div>
+                <div class="fs-3 fw-bold text-danger mt-1">R$ {{ '%.2f'|format(stats.despesas) }}</div>
+                <div class="small text-muted mt-1"><i class="fa-solid fa-arrow-trend-down text-danger me-1"></i>Saídas e custos</div>
+            </div>
+            <div class="kpi-icon" style="background: rgba(239, 68, 68, 0.12); color: #ef4444;">
+                <i class="fa-solid fa-arrow-trend-down"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card">
+            <div>
+                <div class="text-muted small fw-semibold text-uppercase tracking-wider">OS Abertas</div>
+                <div class="fs-3 fw-bold text-primary mt-1">{{ stats.os_abertas }}</div>
+                <div class="small text-muted mt-1"><i class="fa-solid fa-screwdriver-wrench text-primary me-1"></i>Em atendimento</div>
+            </div>
+            <div class="kpi-icon" style="background: rgba(59, 130, 246, 0.12); color: #3b82f6;">
+                <i class="fa-solid fa-screwdriver-wrench"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="kpi-card">
+            <div>
+                <div class="text-muted small fw-semibold text-uppercase tracking-wider">Total Clientes</div>
+                <div class="fs-3 fw-bold text-white mt-1">{{ stats.clientes }}</div>
+                <div class="small text-muted mt-1"><i class="fa-solid fa-users text-white me-1"></i>Base ativa cadastrada</div>
+            </div>
+            <div class="kpi-icon" style="background: rgba(255, 255, 255, 0.08); color: #f5f5f7;">
+                <i class="fa-solid fa-users"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtros de Status Glass Pills -->
+<div class="card-modern p-3 mb-4">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <span class="fw-bold text-secondary small text-uppercase" style="letter-spacing: 0.05em;"><i class="fa-solid fa-filter me-2 text-primary"></i>Filtro Rápido de Status:</span>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('os_list', status='Orçamento') }}" class="btn btn-sm" style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); color: #f5f5f7;">
+                Orçamento <span class="badge bg-secondary ms-1 rounded-pill">{{ status_counts['Orçamento'] }}</span>
+            </a>
+            <a href="{{ url_for('os_list', status='Aguardando Análise') }}" class="btn btn-sm" style="background: rgba(100, 210, 255, 0.16); border: 1px solid rgba(100, 210, 255, 0.35); color: #64d2ff;">
+                Aguardando Análise <span class="badge bg-info ms-1 rounded-pill">{{ status_counts['Aguardando Análise'] }}</span>
+            </a>
+            <a href="{{ url_for('os_list', status='Em Andamento') }}" class="btn btn-sm" style="background: rgba(10, 132, 255, 0.18); border: 1px solid rgba(10, 132, 255, 0.4); color: #0a84ff;">
+                Em Andamento <span class="badge bg-primary ms-1 rounded-pill">{{ status_counts['Em Andamento'] }}</span>
+            </a>
+            <a href="{{ url_for('os_list', status='Aguardando Peças') }}" class="btn btn-sm" style="background: rgba(255, 159, 10, 0.18); border: 1px solid rgba(255, 159, 10, 0.4); color: #ff9f0a;">
+                Aguardando Peças <span class="badge bg-warning text-dark ms-1 rounded-pill">{{ status_counts['Aguardando Peças'] }}</span>
+            </a>
+            <a href="{{ url_for('os_list', status='Aguardando Aprovação') }}" class="btn btn-sm" style="background: rgba(255, 69, 58, 0.18); border: 1px solid rgba(255, 69, 58, 0.4); color: #ff453a;">
+                Aguardando Aprovação <span class="badge bg-danger ms-1 rounded-pill">{{ status_counts['Aguardando Aprovação'] }}</span>
+            </a>
+            <a href="{{ url_for('os_list', status='Finalizado') }}" class="btn btn-sm" style="background: rgba(48, 209, 88, 0.18); border: 1px solid rgba(48, 209, 88, 0.4); color: #30d158;">
+                Finalizado <span class="badge bg-success ms-1 rounded-pill">{{ status_counts['Finalizado'] }}</span>
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- OS Em Andamento -->
+    <div class="col-12 col-lg-6">
+        <div class="card-modern h-100">
+            <div class="card-header">
+                <span><i class="fa-solid fa-spinner fa-spin text-primary me-2"></i>OS Em Andamento no Laboratório</span>
+                <a href="{{ url_for('os_list', status='Em Andamento') }}" class="btn btn-sm btn-light border py-1 px-3">Ver todas</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>OS</th><th>Cliente</th><th>Equipamento</th><th>Técnico</th><th class="text-end">Ação</th></tr></thead>
+                    <tbody>
+                        {% for o in os_em_andamento %}
+                        <tr>
+                            <td class="fw-bold text-primary">#{{ o.id }}</td>
+                            <td class="fw-medium">{{ o.cliente_nome }}</td>
+                            <td>{{ o.equipamento }} <small class="text-muted d-block">{{ o.marca_modelo }}</small></td>
+                            <td><span class="badge bg-secondary-subtle text-secondary">{{ o.tecnico_nome or 'Não atribuído' }}</span></td>
+                            <td class="text-end">
+                                <a href="{{ url_for('os_visualizar', id=o.id) }}" class="btn btn-xs btn-outline-primary py-1 px-2" title="Visualizar"><i class="fa-solid fa-arrow-right"></i></a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">Nenhuma OS em andamento.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- OS Aguardando -->
+    <div class="col-12 col-lg-6">
+        <div class="card-modern h-100">
+            <div class="card-header">
+                <span><i class="fa-solid fa-clock text-warning me-2"></i>Aguardando Peças / Aprovação</span>
+                <a href="{{ url_for('os_list') }}" class="btn btn-sm btn-light border py-1 px-3">Ver todas</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>OS</th><th>Cliente</th><th>Equipamento</th><th>Status</th><th class="text-end">Ação</th></tr></thead>
+                    <tbody>
+                        {% for o in os_aguardando %}
+                        <tr>
+                            <td class="fw-bold text-warning-emphasis">#{{ o.id }}</td>
+                            <td class="fw-medium">{{ o.cliente_nome }}</td>
+                            <td>{{ o.equipamento }}</td>
+                            <td><span class="badge rounded-pill bg-warning-subtle text-warning-emphasis">{{ o.status }}</span></td>
+                            <td class="text-end">
+                                <a href="{{ url_for('os_visualizar', id=o.id) }}" class="btn btn-xs btn-outline-secondary py-1 px-2"><i class="fa-solid fa-arrow-right"></i></a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">Nenhuma OS aguardando.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Estoque Crítico -->
+    <div class="col-12">
+        <div class="card-modern">
+            <div class="card-header">
+                <span class="text-danger"><i class="fa-solid fa-triangle-exclamation me-2"></i>Alerta de Estoque Mínimo Atingido</span>
+                <a href="{{ url_for('produtos') }}" class="btn btn-sm btn-light border text-dark py-1 px-3">Gerenciar Estoque</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Código</th><th>Produto</th><th>Categoria</th><th>Estoque Atual</th><th>Estoque Mínimo</th><th>Preço Venda</th></tr></thead>
+                    <tbody>
+                        {% for p in estoque_baixo %}
+                        <tr>
+                            <td><code>{{ p.codigo_barras or '-' }}</code></td>
+                            <td class="fw-semibold">{{ p.nome }}</td>
+                            <td><span class="badge bg-light text-dark border">{{ p.categoria }}</span></td>
+                            <td><span class="badge bg-danger-subtle text-danger rounded-pill px-3">{{ p.estoque }} {{ p.unidade }}</span></td>
+                            <td class="text-muted">{{ p.estoque_minimo }} {{ p.unidade }}</td>
+                            <td class="fw-bold text-dark">R$ {{ '%.2f'|format(p.preco_venda) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">Todos os produtos estão com estoque em nível normal.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% block header %}Vendas Realizadas{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <p class="text-muted small mb-0">Histórico de todas as vendas efetuadas pelo PDV e balcão.</p>
+    <a href="{{ url_for('pdv') }}" class="btn btn-primary btn-sm d-flex align-items-center gap-2 shadow-sm">
+        <i class="fa-solid fa-cash-register"></i> Nova Venda (PDV)
+    </a>
+</div>
+
+<div class="card-modern">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th width="80">Venda #</th>
+                    <th>Data / Hora</th>
+                    <th>Cliente</th>
+                    <th>Vendedor</th>
+                    <th>Forma Pagamento</th>
+                    <th>Subtotal</th>
+                    <th>Desconto</th>
+                    <th>Valor Total</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in vendas %}
+                <tr>
+                    <td class="fw-bold text-primary">#{{ v.id }}</td>
+                    <td class="small">{{ v.data_venda }}</td>
+                    <td class="fw-semibold">{{ v.cliente_nome or 'Consumidor Balcão' }}</td>
+                    <td class="small text-muted">{{ v.vendedor_nome or 'Balcão' }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ v.forma_pagamento }}</span></td>
+                    <td>R$ {{ '%.2f'|format(v.valor_produtos) }}</td>
+                    <td class="text-danger">{% if v.desconto > 0 %}- R$ {{ '%.2f'|format(v.desconto) }}{% else %}-{% endif %}</td>
+                    <td class="fw-bold text-success fs-6">R$ {{ '%.2f'|format(v.valor_total) }}</td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm rounded-pill overflow-hidden border shadow-sm">
+                            <a href="{{ url_for('vendas_imprimir', id=v.id) }}" target="_blank" class="btn btn-light" title="Imprimir Cupom">
+                                <i class="fa-solid fa-print text-dark"></i>
+                            </a>
+                            <button type="button" class="btn btn-light" title="Editar Venda"
+                                data-id="{{ v.id }}"
+                                data-cliente="{{ v.cliente_id or '' }}"
+                                data-pagamento="{{ v.forma_pagamento or 'Dinheiro' }}"
+                                data-desconto="{{ v.desconto or 0 }}"
+                                data-obs="{{ v.observacoes or '' }}"
+                                onclick="abrirEditVenda(this)">
+                                <i class="fa-solid fa-pen text-secondary"></i>
+                            </button>
+                            <form method="POST" action="{{ url_for('vendas_excluir', id=v.id) }}" onsubmit="return confirm('Excluir a Venda #{{ v.id }}? O estoque dos itens será restaurado.')" class="d-inline">
+                                <button type="submit" class="btn btn-light" title="Excluir Venda">
+                                    <i class="fa-solid fa-trash text-danger"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="text-center text-muted py-5">Nenhuma venda registrada ainda.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Editar Venda -->
+<div class="modal fade" id="modalEditVenda" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" id="formEditVenda" method="POST">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-pen text-primary me-2"></i>Editar Venda <span id="editVendaNum"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Cliente</label>
+                    <select name="cliente_id" id="editVendaCliente" class="form-select">
+                        <option value="">Consumidor Balcão</option>
+                        {% for c in clientes %}
+                        <option value="{{ c.id }}">{{ c.nome }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Forma de Pagamento</label>
+                        <select name="forma_pagamento" id="editVendaPagamento" class="form-select">
+                            <option value="Dinheiro">Dinheiro</option>
+                            <option value="Pix">Pix</option>
+                            <option value="Cartão de Crédito">Cartão de Crédito</option>
+                            <option value="Cartão de Débito">Cartão de Débito</option>
+                            <option value="Boleto">Boleto</option>
+                            <option value="Transferência">Transferência</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Desconto (R$)</label>
+                        <input type="number" step="0.01" min="0" name="desconto" id="editVendaDesconto" class="form-control">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Observações</label>
+                    <textarea name="observacoes" id="editVendaObs" class="form-control" rows="2"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i> Salvar Alterações</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function abrirEditVenda(btn) {
+    const id = btn.dataset.id;
+    document.getElementById('formEditVenda').action = '/vendas/editar/' + id;
+    document.getElementById('editVendaNum').innerText = '#' + id;
+    document.getElementById('editVendaCliente').value = btn.dataset.cliente || '';
+    document.getElementById('editVendaPagamento').value = btn.dataset.pagamento || 'Dinheiro';
+    document.getElementById('editVendaDesconto').value = btn.dataset.desconto || '0';
+    document.getElementById('editVendaObs').value = btn.dataset.obs || '';
+    new bootstrap.Modal(document.getElementById('modalEditVenda')).show();
+}
+</script>
+{% endblock %}

@@ -1,0 +1,288 @@
+{% extends 'base.html' %}
+{% block header %}Produtos &amp; Controle de Estoque{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <form class="d-flex gap-2 position-relative" method="GET" style="max-width: 400px; width: 100%;">
+        <div class="input-group input-group-sm w-100">
+            <input type="text" name="q" id="inputBuscaProdPg" class="form-control" placeholder="Buscar produto ou código de barras..." value="{{ q }}" autocomplete="off" oninput="sugerirProdutosPg(this.value)">
+            <button class="btn btn-outline-primary"><i class="fa-solid fa-magnifying-glass"></i></button>
+        </div>
+        <div id="produtosSuggestBox" class="glass-dropdown-results d-none"></div>
+        {% if q %}<a href="{{ url_for('produtos') }}" class="btn btn-sm btn-outline-secondary text-nowrap">Limpar</a>{% endif %}
+    </form>
+
+    <button class="btn btn-primary btn-sm d-flex align-items-center gap-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAddProduto">
+        <i class="fa-solid fa-plus"></i> Novo Produto
+    </button>
+</div>
+
+<div class="card-modern">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th width="70">#</th>
+                    <th>Produto</th>
+                    <th>Código Barras</th>
+                    <th>Categoria</th>
+                    <th>Preço Custo</th>
+                    <th>Preço Venda</th>
+                    <th>Margem Lucro</th>
+                    <th>Estoque Atual</th>
+                    <th>Estoque Mínimo</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in produtos %}
+                {% set margem = ((p.preco_venda - p.preco_custo) / (p.preco_custo if p.preco_custo > 0 else 1) * 100) %}
+                <tr>
+                    <td class="text-muted fw-bold">#{{ p.id }}</td>
+                    <td class="fw-bold">{{ p.nome }}</td>
+                    <td><code>{{ p.codigo_barras or '-' }}</code></td>
+                    <td><span class="badge bg-light text-dark border">{{ p.categoria }}</span></td>
+                    <td class="small">R$ {{ '%.2f'|format(p.preco_custo) }}</td>
+                    <td class="fw-bold text-dark fs-6">R$ {{ '%.2f'|format(p.preco_venda) }}</td>
+                    <td>
+                        <span class="badge rounded-pill" style="{% if margem >= 50 %}background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3);{% elif margem > 0 %}background: rgba(59, 130, 246, 0.15); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.3);{% else %}background: rgba(239, 68, 68, 0.15); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.3);{% endif %}">
+                            {{ '%.1f'|format(margem) }}%
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge rounded-pill px-3 py-1" style="{% if p.estoque <= p.estoque_minimo %}background: rgba(239, 68, 68, 0.15); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.3);{% else %}background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3);{% endif %}">
+                            {{ p.estoque }} {{ p.unidade }}
+                        </span>
+                    </td>
+                    <td class="text-muted small">{{ p.estoque_minimo }} {{ p.unidade }}</td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm rounded-pill overflow-hidden border shadow-sm">
+                            <button class="btn btn-light" data-bs-toggle="modal" data-bs-target="#modalAjuste{{ p.id }}" title="Ajustar Estoque">
+                                <i class="fa-solid fa-boxes-packing text-primary me-1"></i> Estoque
+                            </button>
+                            <button type="button" class="btn btn-light" title="Editar Produto"
+                                data-id="{{ p.id }}"
+                                data-nome="{{ p.nome }}"
+                                data-codigo="{{ p.codigo_barras or '' }}"
+                                data-categoria="{{ p.categoria or 'Geral' }}"
+                                data-custo="{{ p.preco_custo or 0 }}"
+                                data-venda="{{ p.preco_venda or 0 }}"
+                                data-estoque="{{ p.estoque or 0 }}"
+                                data-minimo="{{ p.estoque_minimo or 2 }}"
+                                data-unidade="{{ p.unidade or 'UN' }}"
+                                onclick="abrirEditProduto(this)">
+                                <i class="fa-solid fa-pen text-secondary"></i>
+                            </button>
+                            <form method="POST" action="{{ url_for('produtos_excluir', id=p.id) }}" onsubmit="return confirm('Excluir este produto?')" class="d-inline">
+                                <button class="btn btn-light text-danger" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+
+                <!-- Modal Ajuste de Estoque -->
+                <div class="modal fade" id="modalAjuste{{ p.id }}" tabindex="-1">
+                    <div class="modal-dialog modal-sm">
+                        <form class="modal-content" method="POST" action="{{ url_for('produtos_ajustar_estoque', id=p.id) }}">
+                            <div class="modal-header"><h6 class="modal-title fw-bold">Ajuste de Estoque</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                            <div class="modal-body">
+                                <div class="mb-2 fw-bold text-truncate">{{ p.nome }}</div>
+                                <div class="small text-muted mb-3">Estoque atual: <strong>{{ p.estoque }} {{ p.unidade }}</strong></div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold">Operação</label>
+                                    <select name="tipo" class="form-select form-select-sm">
+                                        <option value="adicionar">Entrada no Estoque (+)</option>
+                                        <option value="remover">Saída / Baixa (-)</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold">Quantidade</label>
+                                    <input type="number" name="quantidade" class="form-control form-control-sm" value="1" min="1" required>
+                                </div>
+                            </div>
+                            <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm w-100">Confirmar Ajuste</button></div>
+                        </form>
+                    </div>
+                </div>
+                {% else %}
+                <tr><td colspan="10" class="text-center text-muted py-5">Nenhum produto cadastrado no estoque.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal Novo Produto -->
+<div class="modal fade" id="modalAddProduto" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form class="modal-content" method="POST" action="{{ url_for('produtos_adicionar') }}">
+            <div class="modal-header"><h5 class="modal-title fw-bold"><i class="fa-solid fa-box-open text-primary me-2"></i>Novo Produto / Peça</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Nome do Produto <span class="text-danger">*</span></label>
+                        <input type="text" name="nome" class="form-control" placeholder="Ex: SSD Kingston NV2 500GB M.2" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Código de Barras / SKU</label>
+                        <input type="text" name="codigo_barras" class="form-control" placeholder="Ex: 789123456789">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Categoria</label>
+                        <input type="text" name="categoria" class="form-control" list="catProdList" value="Armazenamento">
+                        <datalist id="catProdList">
+                            <option value="Armazenamento">
+                            <option value="Memória">
+                            <option value="Fontes">
+                            <option value="Cabos">
+                            <option value="Acessórios">
+                            <option value="Periféricos">
+                        </datalist>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Preço de Custo (R$)</label>
+                        <input type="number" step="0.01" name="preco_custo" class="form-control" placeholder="0.00">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Preço de Venda (R$) <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" name="preco_venda" class="form-control" placeholder="0.00" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Estoque Inicial</label>
+                        <input type="number" name="estoque" class="form-control" value="1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Estoque Mínimo</label>
+                        <input type="number" name="estoque_minimo" class="form-control" value="2">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Unidade de Medida</label>
+                        <select name="unidade" class="form-select">
+                            <option value="UN">UN (Unidade)</option>
+                            <option value="CX">CX (Caixa)</option>
+                            <option value="PC">PC (Peça)</option>
+                            <option value="METRO">METRO</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i> Cadastrar Produto</button></div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Editar Produto -->
+<div class="modal fade" id="modalEditProduto" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <form class="modal-content" id="formEditProduto" method="POST">
+            <div class="modal-header"><h5 class="modal-title fw-bold"><i class="fa-solid fa-pen text-primary me-2"></i>Editar Produto / Peça</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Nome do Produto <span class="text-danger">*</span></label>
+                        <input type="text" name="nome" id="editProdNome" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Código de Barras / SKU</label>
+                        <input type="text" name="codigo_barras" id="editProdCodigo" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Categoria</label>
+                        <input type="text" name="categoria" id="editProdCategoria" class="form-control" list="catProdList">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Preço de Custo (R$)</label>
+                        <input type="number" step="0.01" name="preco_custo" id="editProdCusto" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Preço de Venda (R$) <span class="text-danger">*</span></label>
+                        <input type="number" step="0.01" name="preco_venda" id="editProdVenda" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Estoque Atual</label>
+                        <input type="number" name="estoque" id="editProdEstoque" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Estoque Mínimo</label>
+                        <input type="number" name="estoque_minimo" id="editProdMinimo" class="form-control">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Unidade de Medida</label>
+                        <select name="unidade" id="editProdUnidade" class="form-select">
+                            <option value="UN">UN (Unidade)</option>
+                            <option value="CX">CX (Caixa)</option>
+                            <option value="PC">PC (Peça)</option>
+                            <option value="METRO">METRO</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary"><i class="fa-solid fa-check me-1"></i> Salvar Alterações</button></div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function abrirEditProduto(btn) {
+    const id = btn.dataset.id;
+    document.getElementById('formEditProduto').action = '/produtos/editar/' + id;
+    document.getElementById('editProdNome').value = btn.dataset.nome || '';
+    document.getElementById('editProdCodigo').value = btn.dataset.codigo || '';
+    document.getElementById('editProdCategoria').value = btn.dataset.categoria || 'Geral';
+    document.getElementById('editProdCusto').value = btn.dataset.custo || '0';
+    document.getElementById('editProdVenda').value = btn.dataset.venda || '0';
+    document.getElementById('editProdEstoque').value = btn.dataset.estoque || '0';
+    document.getElementById('editProdMinimo').value = btn.dataset.minimo || '2';
+    document.getElementById('editProdUnidade').value = btn.dataset.unidade || 'UN';
+    new bootstrap.Modal(document.getElementById('modalEditProduto')).show();
+}
+
+let prodTimer;
+function sugerirProdutosPg(val) {
+    clearTimeout(prodTimer);
+    const box = document.getElementById('produtosSuggestBox');
+    const q = val.trim();
+    if (q.length < 1) {
+        box.classList.add('d-none');
+        box.innerHTML = '';
+        return;
+    }
+
+    prodTimer = setTimeout(() => {
+        fetch('/api/sugestoes/produtos?q=' + encodeURIComponent(q))
+            .then(r => r.json())
+            .then(items => {
+                if (!items || items.length === 0) {
+                    box.innerHTML = '<div class="p-2 text-center text-muted small">Nenhum produto cadastrado com esse termo.</div>';
+                    box.classList.remove('d-none');
+                    return;
+                }
+
+                let html = '<div class="glass-dropdown-header"><i class="fa-solid fa-boxes-stacked me-1 text-primary"></i> Peças & Produtos em Estoque</div>';
+                items.forEach(p => {
+                    html += `
+                        <div class="glass-dropdown-item" onclick="document.getElementById('inputBuscaProdPg').value = '${p.nome.replace(/'/g, "\\'")}'; document.getElementById('inputBuscaProdPg').form.submit();">
+                            <div>
+                                <div class="fw-bold">${p.nome}</div>
+                                <small class="text-muted">Cód: ${p.codigo_barras || '-'} · Categoria: ${p.categoria} · Estoque: ${p.estoque} ${p.unidade}</small>
+                            </div>
+                            <strong class="text-dark fs-6">R$ ${p.preco_venda.toFixed(2)}</strong>
+                        </div>
+                    `;
+                });
+                box.innerHTML = html;
+                box.classList.remove('d-none');
+            });
+    }, 180);
+}
+
+document.addEventListener('click', function(e) {
+    const box = document.getElementById('produtosSuggestBox');
+    const input = document.getElementById('inputBuscaProdPg');
+    if (box && input && !box.contains(e.target) && !input.contains(e.target)) {
+        box.classList.add('d-none');
+    }
+});
+</script>
+{% endblock %}

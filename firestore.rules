@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function membro() { return signed() && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid)) && perfil().ativo == true; }
+    function admin() { return membro() && perfil().admin == true; }
+    function dono() { return signed() && request.auth.uid == 'SXkRjzRIEifgtlohoUN0T8zWUGB2'; }
+
+    match /usuarios/{uid} {
+      allow read: if membro() || (signed() && request.auth.uid == uid);
+      // Primeiro acesso do dono do sistema cria o próprio perfil de administrador.
+      allow create: if admin() || (dono() && uid == request.auth.uid);
+      allow update: if admin() || (membro() && uid == request.auth.uid
+                      && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admin', 'ativo', 'email']));
+      allow delete: if admin() && uid != request.auth.uid;
+    }
+    match /config/{id} {
+      allow read: if membro();
+      allow write: if admin() || (membro() && id == 'contadores');
+    }
+    match /{col}/{id} {
+      allow read, write: if membro() && col in ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas'];
+    }
+  }
+}

@@ -1,0 +1,214 @@
+import * as DB from './db.js';
+import { $, $$, esc, toast, norm, icon, modal, money, fmtPhone } from './ui.js';
+import { state } from './state.js';
+import dashboard from './views/dashboard.js';
+import clientes from './views/clientes.js';
+import os from './views/os.js';
+import { produtos, servicos } from './views/catalogo.js';
+import pdv from './views/pdv.js';
+import vendas from './views/vendas.js';
+import financeiro from './views/financeiro.js';
+import atendimento from './views/atendimento.js';
+import relatorios from './views/relatorios.js';
+import configuracoes, { abrirMinhaConta } from './views/configuracoes.js';
+import { abrirFormOS } from './views/os.js';
+
+const ROUTES = {
+  '': dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, atendimento, relatorios, configuracoes,
+};
+
+const NAV = [
+  ['Visão geral'],
+  ['', 'gauge-high', 'Painel'],
+  ['Operação'],
+  ['os', 'screwdriver-wrench', 'Ordens de serviço', () => DB.all('os').filter((o) => !['Finalizado', 'Entregue', 'Cancelado'].includes(o.status)).length],
+  ['atendimento', 'comments', 'Atendimento'],
+  ['clientes', 'users', 'Clientes'],
+  ['Comercial'],
+  ['pdv', 'cash-register', 'PDV'],
+  ['vendas', 'receipt', 'Vendas'],
+  ['produtos', 'box', 'Produtos'],
+  ['servicos', 'wrench', 'Serviços'],
+  ['Gestão'],
+  ['financeiro', 'wallet', 'Financeiro'],
+  ['relatorios', 'chart-pie', 'Relatórios'],
+  ['configuracoes', 'gear', 'Configurações'],
+];
+
+let current = null; // { route, view }
+
+function parseHash() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [route, ...rest] = h.split('/');
+  return { route: ROUTES[route] ? route : '', params: rest.map(decodeURIComponent) };
+}
+
+function drawNav() {
+  const { route } = parseHash();
+  $('#nav').innerHTML = NAV.map(([r, ic, label, count]) => {
+    if (ic === undefined) return `<div class="nav-sec">${esc(r)}</div>`;
+    const n = count?.();
+    return `<a class="nav-a ${r === route ? 'active' : ''}" href="#/${r}">${icon(ic)}<span>${esc(label)}</span>${n ? `<span class="count">${n}</span>` : ''}</a>`;
+  }).join('');
+}
+
+function render() {
+  const { route, params } = parseHash();
+  const view = ROUTES[route];
+  const el = $('#view');
+  current?.view.unmount?.();
+  el.innerHTML = '';
+  current = { route, view };
+  view.mount(el, params);
+  drawNav();
+  document.title = `${view.title || 'Painel'} · Spider Tech`;
+  $('#shell').classList.remove('menu-open');
+  window.scrollTo(0, 0);
+}
+
+DB.onChange((name) => {
+  if (!current) return;
+  if (name === 'config') applyEmpresa();
+  if (name === 'os') drawNav();
+  current.view.refresh?.(name);
+});
+
+function applyEmpresa() {
+  const e = DB.get('config', 'empresa') || {};
+  state.empresa = e;
+  $('#brandNome').textContent = e.nome_fantasia || 'Spider Tech';
+}
+
+// ---------- Busca global ----------
+function setupBusca() {
+  const inp = $('#buscaGlobal');
+  const box = $('#buscaRes');
+  let sel = 0;
+  const run = () => {
+    const q = norm(inp.value.trim());
+    if (q.length < 2) { box.classList.add('hidden'); return; }
+    const res = [];
+    const qd = q.replace(/\D/g, '');
+    for (const c of DB.all('clientes')) {
+      if (norm(c.nome).includes(q) || (qd.length >= 4 && String(c.telefone || '').replace(/\D/g, '').includes(qd)) || norm(c.documento).includes(q))
+        res.push({ href: `#/clientes/${c.id}`, ic: 'user', t: c.nome, s: fmtPhone(c.telefone), tag: 'Cliente' });
+      if (res.length > 8) break;
+    }
+    for (const o of DB.all('os')) {
+      if (String(o.numero) === q.replace('#', '') || norm(`${o.clienteNome} ${o.equipamento} ${o.marcaModelo} ${o.serial}`).includes(q))
+        res.push({ href: `#/os/${o.id}`, ic: 'screwdriver-wrench', t: `OS #${o.numero} · ${o.equipamento}`, s: `${o.clienteNome} — ${o.status}`, tag: 'OS' });
+    }
+    for (const p of DB.all('produtos')) {
+      if (norm(`${p.nome} ${p.codigo_barras}`).includes(q))
+        res.push({ href: `#/produtos`, ic: 'box', t: p.nome, s: `${money(p.preco_venda)} · estoque ${p.estoque}`, tag: 'Produto' });
+    }
+    const list = res.slice(0, 14);
+    sel = 0;
+    box.innerHTML = list.length
+      ? list.map((r, i) => `<a href="${r.href}" class="${i === 0 ? 'sel' : ''}">${icon(r.ic)}<span><strong>${esc(r.t)}</strong><small>${esc(r.s || '')}</small></span><span class="tag">${r.tag}</span></a>`).join('')
+      : `<div class="empty" style="padding:20px">Nada encontrado</div>`;
+    box.classList.remove('hidden');
+  };
+  inp.addEventListener('input', run);
+  inp.addEventListener('focus', run);
+  inp.addEventListener('keydown', (e) => {
+    const items = $$('a', box);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % Math.max(items.length, 1);
+      items.forEach((a, i) => a.classList.toggle('sel', i === sel));
+    } else if (e.key === 'Enter' && items[sel]) {
+      location.hash = items[sel].getAttribute('href');
+      inp.value = ''; box.classList.add('hidden'); inp.blur();
+    } else if (e.key === 'Escape') { box.classList.add('hidden'); inp.blur(); }
+  });
+  box.addEventListener('click', () => { inp.value = ''; box.classList.add('hidden'); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.search-global')) box.classList.add('hidden'); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); inp.focus(); inp.select(); }
+  });
+}
+
+// ---------- Login ----------
+function setupLogin() {
+  const form = $('#loginForm');
+  $('#verSenha').onclick = () => {
+    const i = form.elements.senha;
+    i.type = i.type === 'password' ? 'text' : 'password';
+  };
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#loginErro');
+    err.classList.add('hidden');
+    const btn = form.querySelector('button[type=submit]');
+    btn.disabled = true;
+    try {
+      await DB.login(form.elements.email.value.trim(), form.elements.senha.value);
+    } catch (ex) {
+      err.textContent = ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(ex.code)
+        ? 'E-mail ou senha inválidos.'
+        : ex.code === 'auth/too-many-requests' ? 'Muitas tentativas. Aguarde alguns minutos.' : 'Não foi possível entrar. Verifique sua conexão.';
+      err.classList.remove('hidden');
+    } finally { btn.disabled = false; }
+  });
+  $('#esqueci').onclick = async () => {
+    const email = form.elements.email.value.trim();
+    if (!email) { toast('Digite seu e-mail acima primeiro.', 'info'); form.elements.email.focus(); return; }
+    try { await DB.resetSenha(email); toast('Enviamos um link de redefinição para o seu e-mail.'); }
+    catch { toast('Não foi possível enviar o e-mail.', 'err'); }
+  };
+}
+
+function setupShell() {
+  $('#menuBtn').onclick = () => $('#shell').classList.toggle('menu-open');
+  $('#sideBack').onclick = () => $('#shell').classList.remove('menu-open');
+  $('#sairBtn').onclick = () => DB.logout();
+  $('#temaBtn').onclick = () => {
+    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    localStorage.setItem('st-tema', t);
+  };
+  $('#novaOsTop').onclick = () => abrirFormOS();
+  $('#userBtn').onclick = () => abrirMinhaConta();
+  window.addEventListener('hashchange', render);
+}
+
+let started = false;
+async function enter(user) {
+  let perfil = await DB.read('usuarios', user.uid).catch(() => null);
+  if (!perfil || perfil.ativo === false) {
+    await DB.logout();
+    const err = $('#loginErro');
+    err.textContent = 'Este acesso não está liberado. Fale com o administrador.';
+    err.classList.remove('hidden');
+    return;
+  }
+  state.user = { uid: user.uid, email: user.email, ...perfil };
+  $('#userNome').textContent = perfil.nome || user.email;
+  $('#userCargo').textContent = perfil.cargo || '';
+  $('#userAvatar').textContent = (perfil.nome || user.email).split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase();
+  if (!started) {
+    started = true;
+    DB.startSync((name, e) => { console.error(name, e); if (e.code === 'permission-denied') toast('Sem permissão para acessar os dados.', 'err'); });
+  }
+  $('#login').classList.add('hidden');
+  $('#shell').classList.remove('hidden');
+  applyEmpresa();
+  render();
+}
+
+setupLogin();
+setupShell();
+setupBusca();
+DB.onAuth(async (user) => {
+  $('#boot').classList.add('hidden');
+  if (user) await enter(user);
+  else {
+    if (started) { location.reload(); return; }
+    $('#shell').classList.add('hidden');
+    $('#login').classList.remove('hidden');
+  }
+});
+
+window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); });
+export { modal };

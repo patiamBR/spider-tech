@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% block header %}Ordem de Serviço #{{ os.id }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-3">
+        <a href="{{ url_for('os_list') }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-arrow-left"></i> Voltar</a>
+        <h4 class="mb-0 fw-bold">OS #{{ os.id }} — {{ os.equipamento }}</h4>
+        <span class="badge rounded-pill bg-primary fs-6 px-3">{{ os.status }}</span>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn btn-success btn-sm d-flex align-items-center gap-1" onclick="abrirModalOsWhatsapp({{ os.id }})">
+            <i class="fa-brands fa-whatsapp"></i> WhatsApp
+        </button>
+        <a href="{{ url_for('os_imprimir', id=os.id) }}" target="_blank" class="btn btn-dark btn-sm d-flex align-items-center gap-1">
+            <i class="fa-solid fa-print"></i> Imprimir Termo A4
+        </a>
+        <a href="{{ url_for('os_editar', id=os.id) }}" class="btn btn-primary btn-sm d-flex align-items-center gap-1">
+            <i class="fa-solid fa-pen"></i> Editar OS
+        </a>
+        <form method="POST" action="{{ url_for('os_excluir', id=os.id) }}" onsubmit="return confirm('Excluir a OS #{{ os.id }}? O estoque das peças será restaurado.')" class="d-inline">
+            <button type="submit" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1">
+                <i class="fa-solid fa-trash"></i> Excluir OS
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Dados do Cliente e Equipamento -->
+    <div class="col-12 col-lg-8">
+        <div class="card-modern p-4 mb-4">
+            <div class="row g-3">
+                <div class="col-md-6 border-end">
+                    <h6 class="text-uppercase text-secondary fw-bold small mb-2"><i class="fa-solid fa-user me-1"></i> Dados do Cliente</h6>
+                    <div class="fs-5 fw-bold">{{ os.cliente_nome }}</div>
+                    <div class="text-muted small mt-1"><i class="fa-solid fa-phone me-1"></i> {{ os.cliente_telefone or 'Não informado' }}</div>
+                    <div class="text-muted small"><i class="fa-solid fa-envelope me-1"></i> {{ os.cliente_email or 'Não informado' }}</div>
+                    {% if os.cliente_cidade %}
+                    <div class="text-muted small"><i class="fa-solid fa-location-dot me-1"></i> {{ os.cliente_rua or '' }} {{ os.cliente_numero or '' }} - {{ os.cliente_cidade }}/{{ os.cliente_uf }}</div>
+                    {% endif %}
+                </div>
+
+                <div class="col-md-6">
+                    <h6 class="text-uppercase text-secondary fw-bold small mb-2"><i class="fa-solid fa-laptop me-1"></i> Informações da OS</h6>
+                    <div><strong>Equipamento:</strong> {{ os.equipamento }}</div>
+                    <div><strong>Marca/Modelo:</strong> {{ os.marca_modelo or '-' }}</div>
+                    <div><strong>Serial/IMEI:</strong> <code>{{ os.serial_imei or '-' }}</code></div>
+                    <div><strong>Técnico Responsável:</strong> <span class="badge bg-light text-dark border">{{ os.tecnico_nome or 'Não definido' }}</span></div>
+                    <div><strong>Data Entrada:</strong> {{ os.data_inicial or '-' }}</div>
+                    <div><strong>Previsão Entrega:</strong> {{ os.data_final or 'Não estipulada' }}</div>
+                    <div><strong>Garantia:</strong> {{ os.garantia_dias }} dias</div>
+                </div>
+
+                <div class="col-12 border-top pt-3 mt-3">
+                    <h6 class="fw-bold text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i> Defeito Relatado:</h6>
+                    <div class="p-3 bg-light rounded-3 text-secondary">{{ os.defeito }}</div>
+                </div>
+
+                {% if os.laudo_tecnico %}
+                <div class="col-12 border-top pt-3">
+                    <h6 class="fw-bold text-primary"><i class="fa-solid fa-clipboard-check me-1"></i> Laudo Técnico / Solução:</h6>
+                    <div class="p-3 bg-primary-subtle text-primary-emphasis rounded-3">{{ os.laudo_tecnico }}</div>
+                </div>
+                {% endif %}
+
+                {% if os.observacoes %}
+                <div class="col-12 border-top pt-3">
+                    <h6 class="fw-bold text-secondary"><i class="fa-solid fa-info-circle me-1"></i> Acessórios Deixados / Condições:</h6>
+                    <div class="p-2 bg-light rounded-2 small">{{ os.observacoes }}</div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Peças e Serviços -->
+        <div class="card-modern mb-4">
+            <div class="card-header fw-bold"><i class="fa-solid fa-boxes-stacked text-primary me-2"></i>Peças &amp; Produtos Utilizados</div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Produto</th><th class="text-center">Qtd</th><th class="text-end">Preço Unit.</th><th class="text-end">Subtotal</th></tr></thead>
+                    <tbody>
+                        {% for p in produtos %}
+                        <tr>
+                            <td>{{ p.produto_nome }}</td>
+                            <td class="text-center">{{ p.quantidade }}</td>
+                            <td class="text-end">R$ {{ '%.2f'|format(p.preco_unitario) }}</td>
+                            <td class="text-end fw-semibold">R$ {{ '%.2f'|format(p.subtotal) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">Nenhuma peça ou produto vinculado.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card-modern">
+            <div class="card-header fw-bold"><i class="fa-solid fa-wrench text-info me-2"></i>Mão de Obra / Serviços Executados</div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Serviço</th><th class="text-center">Qtd</th><th class="text-end">Preço Unit.</th><th class="text-end">Subtotal</th></tr></thead>
+                    <tbody>
+                        {% for s in servicos %}
+                        <tr>
+                            <td>{{ s.servico_nome }}</td>
+                            <td class="text-center">{{ s.quantidade }}</td>
+                            <td class="text-end">R$ {{ '%.2f'|format(s.preco_unitario) }}</td>
+                            <td class="text-end fw-semibold">R$ {{ '%.2f'|format(s.subtotal) }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">Nenhum serviço registrado.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resumo Financeiro -->
+    <div class="col-12 col-lg-4">
+        <div class="card-modern p-4 mb-4">
+            <h5 class="fw-bold mb-3 border-bottom pb-2">Resumo Financeiro</h5>
+            <div class="d-flex justify-content-between mb-2">
+                <span class="text-muted">Total Peças:</span>
+                <span class="fw-semibold">R$ {{ '%.2f'|format(os.valor_produtos) }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+                <span class="text-muted">Total Serviços:</span>
+                <span class="fw-semibold">R$ {{ '%.2f'|format(os.valor_servicos) }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2 text-danger">
+                <span>Desconto Concedido:</span>
+                <span>- R$ {{ '%.2f'|format(os.desconto) }}</span>
+            </div>
+            <hr>
+            <div class="d-flex justify-content-between fs-4 fw-bold text-primary mb-3">
+                <span>TOTAL:</span>
+                <span>R$ {{ '%.2f'|format(os.valor_total) }}</span>
+            </div>
+
+            <div class="border-top pt-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="small fw-semibold text-secondary">Faturamento:</span>
+                    {% if os.faturado %}
+                    <span class="badge bg-success"><i class="fa-solid fa-check"></i> Faturado / Pago</span>
+                    {% else %}
+                    <span class="badge bg-warning text-dark"><i class="fa-solid fa-clock"></i> Em Aberto</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Lançamentos vinculados -->
+        <div class="card-modern p-4">
+            <h6 class="fw-bold mb-3"><i class="fa-solid fa-coins me-2 text-warning"></i>Histórico Financeiro</h6>
+            {% for l in lancamentos %}
+            <div class="border-bottom pb-2 mb-2">
+                <div class="d-flex justify-content-between">
+                    <span class="fw-medium small">{{ l.descricao }}</span>
+                    <strong class="text-success small">R$ {{ '%.2f'|format(l.valor) }}</strong>
+                </div>
+                <div class="d-flex justify-content-between text-muted" style="font-size: 0.75rem;">
+                    <span>{{ l.data_pagamento or l.data_vencimento }} ({{ l.forma_pagamento }})</span>
+                    <span class="badge bg-{% if l.status == 'Pago' %}success{% else %}warning text-dark{% endif %} p-1">{{ l.status }}</span>
+                </div>
+            </div>
+            {% else %}
+            <div class="text-muted small text-center py-3">Nenhum lançamento registrado para esta OS.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% include '_modal_os_whatsapp.html' %}
+{% endblock %}

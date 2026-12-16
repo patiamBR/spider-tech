@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% block header %}Ordens de Serviço ({{ total_records }}){% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <form class="d-flex gap-2 flex-wrap" method="GET">
+        <select name="status" class="form-select form-select-sm" style="width: 220px;" onchange="this.form.submit()">
+            <option value="">Todos os Status ({{ total_records }})</option>
+            {% for st in ['Orçamento', 'Aguardando Análise', 'Em Andamento', 'Aguardando Peças', 'Aguardando Aprovação', 'Aprovado', 'Finalizado', 'Cancelado'] %}
+            <option value="{{ st }}" {% if status_filtro == st %}selected{% endif %}>{{ st }}</option>
+            {% endfor %}
+        </select>
+        <div class="position-relative" style="width: 320px;">
+            <div class="input-group input-group-sm">
+                <input type="text" name="q" id="inputBuscaOs" class="form-control" placeholder="Buscar cliente, equipamento ou #ID..." value="{{ q }}" autocomplete="off" oninput="sugerirOs(this.value)">
+                <button class="btn btn-outline-primary"><i class="fa-solid fa-magnifying-glass"></i></button>
+            </div>
+            <div id="osSuggestBox" class="glass-dropdown-results d-none"></div>
+        </div>
+        {% if status_filtro or q %}
+        <a href="{{ url_for('os_list') }}" class="btn btn-sm btn-outline-secondary">Limpar</a>
+        {% endif %}
+    </form>
+    <a href="{{ url_for('os_adicionar') }}" class="btn btn-primary btn-sm d-flex align-items-center gap-2 shadow-sm">
+        <i class="fa-solid fa-plus"></i> Nova Ordem de Serviço
+    </a>
+</div>
+
+<div class="card-modern">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th width="80">OS #</th>
+                    <th>Cliente</th>
+                    <th>Telefone</th>
+                    <th>Equipamento</th>
+                    <th>Status</th>
+                    <th>Prioridade</th>
+                    <th>Técnico</th>
+                    <th>Valor Total</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in ordens %}
+                <tr>
+                    <td class="fw-bold text-primary">#{{ o.id }}</td>
+                    <td>
+                        <a href="{{ url_for('clientes_visualizar', id=o.cliente_id) }}" class="text-dark fw-bold text-decoration-none">
+                            {{ o.cliente_nome }}
+                        </a>
+                    </td>
+                    <td class="small">{{ o.cliente_telefone or '-' }}</td>
+                    <td>
+                        <span class="fw-semibold">{{ o.equipamento }}</span>
+                        {% if o.marca_modelo %}<small class="text-muted d-block">{{ o.marca_modelo }}</small>{% endif %}
+                    </td>
+                    <td>
+                        {% if o.status == 'Finalizado' %}
+                            <span class="badge rounded-pill" style="background: rgba(16, 185, 129, 0.15); color: #059669; border: 1px solid rgba(16, 185, 129, 0.3);">Finalizado</span>
+                        {% elif o.status == 'Em Andamento' %}
+                            <span class="badge rounded-pill" style="background: rgba(59, 130, 246, 0.15); color: #2563eb; border: 1px solid rgba(59, 130, 246, 0.3);">Em Andamento</span>
+                        {% elif 'Aguardando' in o.status %}
+                            <span class="badge rounded-pill" style="background: rgba(245, 158, 11, 0.15); color: #d97706; border: 1px solid rgba(245, 158, 11, 0.3);">{{ o.status }}</span>
+                        {% elif o.status == 'Cancelado' %}
+                            <span class="badge rounded-pill" style="background: rgba(239, 68, 68, 0.15); color: #dc2626; border: 1px solid rgba(239, 68, 68, 0.3);">Cancelado</span>
+                        {% else %}
+                            <span class="badge rounded-pill" style="background: rgba(148, 163, 184, 0.15); color: #475569; border: 1px solid rgba(148, 163, 184, 0.3);">{{ o.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge rounded-pill bg-{% if o.prioridade == 'Emergência' %}danger{% elif o.prioridade == 'Alta' %}warning text-dark{% else %}light text-dark border{% endif %}">
+                            {{ o.prioridade }}
+                        </span>
+                    </td>
+                    <td class="small text-muted">{{ o.tecnico_nome or '-' }}</td>
+                    <td class="fw-bold text-dark fs-6">R$ {{ '%.2f'|format(o.valor_total) }}</td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm rounded-pill overflow-hidden border shadow-sm">
+                            <a href="{{ url_for('os_visualizar', id=o.id) }}" class="btn btn-light" title="Ver Detalhes"><i class="fa-solid fa-eye text-primary"></i></a>
+                            <a href="{{ url_for('os_editar', id=o.id) }}" class="btn btn-light" title="Editar OS"><i class="fa-solid fa-pen text-secondary"></i></a>
+                            <a href="{{ url_for('os_imprimir', id=o.id) }}" target="_blank" class="btn btn-light" title="Imprimir Termo A4"><i class="fa-solid fa-print text-dark"></i></a>
+                            <button type="button" class="btn btn-light" title="Enviar WhatsApp" onclick="abrirModalOsWhatsapp({{ o.id }})"><i class="fa-brands fa-whatsapp text-success"></i></button>
+                            <form method="POST" action="{{ url_for('os_excluir', id=o.id) }}" onsubmit="return confirm('Excluir a OS #{{ o.id }}? O estoque das peças será restaurado.')" class="d-inline">
+                                <button type="submit" class="btn btn-light" title="Excluir OS"><i class="fa-solid fa-trash text-danger"></i></button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="text-center text-muted py-5">
+                        <i class="fa-solid fa-screwdriver-wrench fa-3x mb-3 text-secondary opacity-25 d-block"></i>
+                        Nenhuma ordem de serviço cadastrada ou encontrada nos filtros.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Paginação -->
+    {% if total_pages > 1 %}
+    <div class="card-footer bg-transparent border-top d-flex justify-content-between align-items-center py-3">
+        <small class="text-muted">Página {{ page }} de {{ total_pages }} (Total: {{ total_records }} OS)</small>
+        <ul class="pagination pagination-sm mb-0">
+            {% if page > 1 %}
+            <li class="page-item"><a class="page-link rounded-start-pill" href="{{ url_for('os_list', page=page-1, status=status_filtro, q=q) }}">Anterior</a></li>
+            {% endif %}
+            <li class="page-item active"><span class="page-link">{{ page }}</span></li>
+            {% if page < total_pages %}
+            <li class="page-item"><a class="page-link rounded-end-pill" href="{{ url_for('os_list', page=page+1, status=status_filtro, q=q) }}">Próxima</a></li>
+            {% endif %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let osTimer;
+function sugerirOs(val) {
+    clearTimeout(osTimer);
+    const box = document.getElementById('osSuggestBox');
+    const q = val.trim();
+    if (q.length < 1) {
+        box.classList.add('d-none');
+        box.innerHTML = '';
+        return;
+    }
+
+    osTimer = setTimeout(() => {
+        fetch('/api/sugestoes/global?q=' + encodeURIComponent(q))
+            .then(r => r.json())
+            .then(data => {
+                if (!data.os || data.os.length === 0) {
+                    box.innerHTML = '<div class="p-2 text-center text-muted small">Nenhuma OS encontrada.</div>';
+                    box.classList.remove('d-none');
+                    return;
+                }
+
+                let html = '<div class="glass-dropdown-header"><i class="fa-solid fa-screwdriver-wrench me-1 text-primary"></i> Ordens de Serviço Encontradas</div>';
+                data.os.forEach(o => {
+                    html += `
+                        <a href="/os/visualizar/${o.id}" class="glass-dropdown-item">
+                            <div>
+                                <div class="fw-bold">OS #${o.id} — ${o.equipamento}</div>
+                                <small class="text-muted">${o.cliente_nome} · R$ ${(o.valor_total || 0).toFixed(2)}</small>
+                            </div>
+                            <span class="badge bg-light text-dark border rounded-pill">${o.status}</span>
+                        </a>
+                    `;
+                });
+                box.innerHTML = html;
+                box.classList.remove('d-none');
+            });
+    }, 180);
+}
+
+document.addEventListener('click', function(e) {
+    const box = document.getElementById('osSuggestBox');
+    const input = document.getElementById('inputBuscaOs');
+    if (box && input && !box.contains(e.target) && !input.contains(e.target)) {
+        box.classList.add('d-none');
+    }
+});
+</script>
+{% include '_modal_os_whatsapp.html' %}
+{% endblock %}

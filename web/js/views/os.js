@@ -1,0 +1,310 @@
+import * as DB from '../db.js';
+import { esc, icon, norm, money, num, fmtDate, today, modal, toast, empty, paginate, pager, waLink, fmtPhone, confirmar, formFields } from '../ui.js';
+import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, tecnicos } from '../state.js';
+import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
+import { abrirFormCliente } from './clientes.js';
+import { imprimirOS } from './imprimir.js';
+
+const EQUIPAMENTOS = ['Notebook', 'Computador Desktop', 'Smartphone', 'Tablet', 'Impressora', 'Monitor', 'Console', 'Outro'];
+const addDias = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
+
+export const totaisOS = (o) => {
+  const itens = o.itens || [];
+  const produtos = itens.filter((i) => i.tipo === 'produto').reduce((s, i) => s + i.qtd * i.preco, 0);
+  const servicos = itens.filter((i) => i.tipo === 'servico').reduce((s, i) => s + i.qtd * i.preco, 0);
+  const total = Math.max(0, produtos + servicos - (o.desconto || 0));
+  return { produtos, servicos, total };
+};
+
+// ---------- Formulário (nova / editar) ----------
+export function abrirFormOS(os = null, clientePre = null) {
+  const o = os || {
+    status: 'Aguardando Análise', prioridade: 'Normal', data_inicial: today(), data_final: addDias(today(), 3),
+    garantia_dias: 90, tecnicoId: state.user?.uid, equipamento: 'Notebook',
+  };
+  let cliente = clientePre || (o.clienteId ? DB.get('clientes', o.clienteId) : null);
+  const tecs = tecnicos();
+  const campos = [
+    { name: 'equipamento', label: 'Equipamento', required: true, list: 'dl-equip' },
+    { name: 'marcaModelo', label: 'Marca / modelo', placeholder: 'Ex.: Dell Inspiron 15' },
+    { name: 'serial', label: 'Nº de série / IMEI' },
+    { name: 'acessorios', label: 'Acessórios deixados', placeholder: 'Carregador, capa…' },
+    { name: 'defeito', label: 'Defeito relatado pelo cliente', type: 'textarea', full: true, required: true },
+    { name: 'status', label: 'Status', type: 'select', options: OS_STATUS.map(([s]) => s) },
+    { name: 'prioridade', label: 'Prioridade', type: 'select', options: PRIORIDADES },
+    { name: 'tecnicoId', label: 'Técnico responsável', type: 'select', options: [['', '—'], ...tecs.map((t) => [t.id, t.nome])] },
+    { name: 'garantia_dias', label: 'Garantia (dias)', type: 'number' },
+    { name: 'data_inicial', label: 'Entrada', type: 'date' },
+    { name: 'data_final', label: 'Previsão de entrega', type: 'date' },
+    { name: 'observacoes', label: 'Observações internas', type: 'textarea', full: true },
+  ];
+  const m = modal({
+    title: os ? `Editar OS #${os.numero}` : 'Nova ordem de serviço',
+    size: 'lg',
+    body: `<form id="fos" novalidate>
+      <label class="field full" style="margin-bottom:14px"><span>Cliente <b>*</b></span>
+        <div class="ac"><input id="cliQ" placeholder="Digite o nome ou telefone do cliente" autocomplete="off" value="${esc(cliente?.nome || '')}"></div>
+        <small class="muted" id="cliInfo">${cliente ? esc(clienteSub(cliente)) : ''}</small></label>
+      ${formFields(campos, o)}
+      <datalist id="dl-equip">${EQUIPAMENTOS.map((e) => `<option value="${e}">`).join('')}</datalist></form>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-save>${icon('check')} ${os ? 'Salvar' : 'Abrir OS'}</button>`,
+  });
+  const form = m.el.querySelector('#fos');
+  const cliQ = form.querySelector('#cliQ');
+  const setCli = (c) => { cliente = c; cliQ.value = c.nome; form.querySelector('#cliInfo').textContent = clienteSub(c); cliQ.classList.remove('invalid'); };
+  autocomplete(cliQ, {
+    source: clientesOrdenados, label: (c) => c.nome, sub: clienteSub, onPick: setCli,
+    extra: { label: (q) => `+ Cadastrar novo cliente${q ? ` “${q}”` : ''}`, run: (q) => abrirFormCliente({ nome: q, tipo: 'Cliente', uf: 'MS', cidade: 'Campo Grande' }, setCli) },
+  });
+  cliQ.addEventListener('input', () => { if (cliente && cliQ.value !== cliente.nome) { cliente = null; form.querySelector('#cliInfo').textContent = ''; } });
+  if (!cliente) setTimeout(() => cliQ.focus(), 40);
+
+  m.el.querySelector('[data-save]').onclick = async () => {
+    if (!cliente) { cliQ.classList.add('invalid'); cliQ.focus(); toast('Escolha o cliente.', 'err'); return; }
+    const d = {};
+    for (const f of campos) d[f.name] = form.elements[f.name].value.trim();
+    if (!d.equipamento || !d.defeito) { toast('Preencha equipamento e defeito.', 'err'); return; }
+    d.garantia_dias = num(d.garantia_dias);
+    const tec = DB.get('usuarios', d.tecnicoId);
+    Object.assign(d, { clienteId: cliente.id, clienteNome: cliente.nome, clienteTelefone: cliente.telefone || '', tecnicoNome: tec?.nome || '' });
+    const btn = m.el.querySelector('[data-save]');
+    btn.disabled = true;
+    try {
+      if (os) {
+        await DB.upd('os', os.id, d);
+        toast('OS atualizada.');
+        m.close();
+      } else {
+        const numero = await DB.nextNumber('os');
+        const ref = await DB.add('os', { ...d, numero, itens: [], desconto: 0, total: 0, faturado: false, historico: [{ em: new Date().toISOString(), por: state.user.nome, txt: `OS aberta (${d.status})` }] });
+        toast(`OS #${numero} aberta.`);
+        m.close();
+        location.hash = `#/os/${ref.id}`;
+      }
+    } catch (e) { console.error(e); toast('Não foi possível salvar a OS.', 'err'); }
+    finally { btn.disabled = false; }
+  };
+}
+
+// ---------- Lista ----------
+let el, st = { q: '', status: 'Abertas', page: 1 }, detalheId = null, aba = 'detalhes';
+
+function drawLista() {
+  const all = DB.all('os');
+  const q = norm(st.q.trim());
+  const filtro = (o) => st.status === 'Todas' ? true : st.status === 'Abertas' ? OS_ABERTAS(o) : o.status === st.status;
+  let list = all.filter((o) => filtro(o) && (!q || String(o.numero) === q.replace('#', '') || norm(`${o.clienteNome} ${o.equipamento} ${o.marcaModelo} ${o.serial} ${o.defeito}`).includes(q)));
+  list.sort((a, b) => (b.numero || 0) - (a.numero || 0));
+  const pg = paginate(list, st.page, 25);
+  st.page = pg.page;
+  const chips = ['Abertas', ...OS_STATUS.map(([s]) => s), 'Todas'];
+  const count = (s) => all.filter((o) => (s === 'Todas' ? true : s === 'Abertas' ? OS_ABERTAS(o) : o.status === s)).length;
+  el.querySelector('#chips').innerHTML = chips.map((s) => `<button class="chip ${st.status === s ? 'on' : ''}" data-st="${esc(s)}">${esc(s)}<span class="n">${count(s)}</span></button>`).join('');
+  el.querySelector('#lista').innerHTML = pg.items.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>OS</th><th>Cliente / equipamento</th><th class="hide-md">Técnico</th><th class="hide-md">Entrega</th><th>Status</th><th class="right">Total</th></tr></thead><tbody>
+    ${pg.items.map((o) => {
+      const atrasada = OS_ABERTAS(o) && o.data_final && o.data_final < today();
+      return `<tr class="click" data-id="${o.id}"><td><span class="badge b-gray mono">#${o.numero}</span></td>
+      <td><div class="cell-main">${esc(o.clienteNome)}</div><div class="cell-sub">${esc(o.equipamento)}${o.marcaModelo ? ' · ' + esc(o.marcaModelo) : ''}</div></td>
+      <td class="hide-md">${esc(o.tecnicoNome || '—')}</td>
+      <td class="hide-md nowrap ${atrasada ? '' : ''}">${atrasada ? `<span class="badge b-err">${fmtDate(o.data_final)}</span>` : fmtDate(o.data_final)}</td>
+      <td>${statusBadge(o.status)}${o.prioridade === 'Emergência' || o.prioridade === 'Alta' ? ' ' + `<span class="badge b-err">${esc(o.prioridade)}</span>` : ''}</td>
+      <td class="right mono">${money(o.total)}</td></tr>`;
+    }).join('')}</tbody></table></div>${pager(pg, 'ordens')}` : empty(all.length ? 'Nenhuma OS neste filtro.' : 'Nenhuma ordem de serviço ainda. Clique em “Nova OS” para começar.', 'clipboard-list');
+}
+
+function mountLista() {
+  el.innerHTML = `<div class="page-head"><div><h1>Ordens de serviço</h1><p>Acompanhe cada equipamento da entrada à entrega.</p></div>
+    <div class="actions"><button class="btn btn-primary" id="nova">${icon('plus')} Nova OS</button></div></div>
+    <div class="card"><div class="toolbar"><div class="search">${icon('magnifying-glass')}<input id="q" placeholder="Nº da OS, cliente, equipamento, série…" value="${esc(st.q)}"></div></div>
+    <div class="toolbar" style="padding-top:0;border-bottom:1px solid var(--line)"><div class="chips" id="chips"></div></div><div id="lista"></div></div>`;
+  el.querySelector('#nova').onclick = () => abrirFormOS();
+  el.querySelector('#q').oninput = (e) => { st.q = e.target.value; st.page = 1; drawLista(); };
+  el.querySelector('#chips').onclick = (e) => { const b = e.target.closest('[data-st]'); if (b) { st.status = b.dataset.st; st.page = 1; drawLista(); } };
+  el.querySelector('#lista').onclick = (e) => {
+    const p = e.target.closest('[data-page]'); if (p) { st.page = Number(p.dataset.page); drawLista(); return; }
+    const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = `#/os/${tr.dataset.id}`;
+  };
+  drawLista();
+}
+
+// ---------- Detalhe ----------
+async function salvarItens(o, itens, extra = {}) {
+  const t = totaisOS({ ...o, itens, ...extra });
+  await DB.upd('os', o.id, { itens, ...extra, valor_produtos: t.produtos, valor_servicos: t.servicos, total: t.total });
+}
+
+function abrirAddItem(o, tipo) {
+  const col = tipo === 'produto' ? 'produtos' : 'servicos';
+  let escolhido = null;
+  const m = modal({
+    title: tipo === 'produto' ? 'Adicionar produto / peça' : 'Adicionar serviço',
+    body: `<div class="form-grid"><label class="field full"><span>${tipo === 'produto' ? 'Produto' : 'Serviço'}</span><div class="ac"><input id="iq" placeholder="Buscar no cadastro ou digitar um item avulso" autocomplete="off"></div></label>
+      <label class="field"><span>Quantidade</span><input id="iqtd" type="number" min="1" value="1"></label>
+      <label class="field"><span>Preço unitário</span><div class="input-prefix"><span>R$</span><input id="ipreco" inputmode="decimal" value="0,00"></div></label></div>`,
+    foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${icon('plus')} Adicionar</button>`,
+  });
+  const iq = m.el.querySelector('#iq');
+  const preco = m.el.querySelector('#ipreco');
+  autocomplete(iq, {
+    source: () => DB.all(col).slice().sort((a, b) => a.nome.localeCompare(b.nome)),
+    label: (x) => x.nome,
+    sub: (x) => tipo === 'produto' ? `${money(x.preco_venda)} · estoque ${x.estoque ?? 0}` : money(x.preco),
+    onPick: (x) => { escolhido = x; iq.value = x.nome; preco.value = String((tipo === 'produto' ? x.preco_venda : x.preco) || 0).replace('.', ','); },
+  });
+  iq.addEventListener('input', () => { if (escolhido && iq.value !== escolhido.nome) escolhido = null; });
+  m.el.querySelector('[data-ok]').onclick = async () => {
+    const nome = iq.value.trim();
+    if (!nome) { iq.classList.add('invalid'); return; }
+    const item = { tipo, refId: escolhido?.id || null, nome, qtd: Math.max(1, num(m.el.querySelector('#iqtd').value)), preco: num(preco.value) };
+    await salvarItens(o, [...(o.itens || []), item]);
+    m.close();
+  };
+}
+
+async function mudarStatus(o, status) {
+  const hist = [...(o.historico || []), { em: new Date().toISOString(), por: state.user.nome, txt: `Status: ${o.status} → ${status}` }];
+  const extra = {};
+  if (['Finalizado', 'Entregue'].includes(status) && !o.data_conclusao) extra.data_conclusao = today();
+  await DB.upd('os', o.id, { status, historico: hist, ...extra });
+  toast(`Status alterado para “${status}”.`);
+  if (['Finalizado', 'Entregue'].includes(status) && !o.faturado && totaisOS(o).total > 0) faturar({ ...o, status });
+}
+
+function faturar(o) {
+  const t = totaisOS(o);
+  const m = modal({
+    title: `Faturar OS #${o.numero}`,
+    body: `<p>Lança <strong>${money(t.total)}</strong> como receita no financeiro e dá baixa no estoque dos produtos usados.</p>
+      <div class="form-grid"><label class="field"><span>Forma de pagamento</span><select id="fp">${FORMAS_PGTO.map((f) => `<option>${f}</option>`).join('')}</select></label>
+      <label class="field"><span>Situação</span><select id="fs"><option value="Pago">Recebido agora</option><option value="Pendente">A receber</option></select></label>
+      <label class="field"><span>Data</span><input id="fd" type="date" value="${today()}"></label></div>`,
+    foot: `<button class="btn" data-close>Agora não</button><button class="btn btn-ok" data-ok>${icon('check')} Faturar</button>`,
+  });
+  m.el.querySelector('[data-ok]').onclick = async () => {
+    const forma = m.el.querySelector('#fp').value, status = m.el.querySelector('#fs').value, data = m.el.querySelector('#fd').value || today();
+    const b = DB.batch();
+    b.set(DB.doc(DB.collection(DB.db, 'financeiro')), {
+      tipo: 'Receita', descricao: `OS #${o.numero} — ${o.equipamento} (${o.clienteNome})`, categoria: 'Ordem de Serviço', valor: t.total,
+      data_vencimento: data, data_pagamento: status === 'Pago' ? data : '', status, forma_pagamento: forma, clienteId: o.clienteId, osId: o.id,
+      criadoEm: DB.serverTimestamp(),
+    });
+    for (const it of o.itens || []) if (it.tipo === 'produto' && it.refId && DB.get('produtos', it.refId)) b.update(DB.doc(DB.db, 'produtos', it.refId), { estoque: DB.increment(-it.qtd) });
+    b.update(DB.doc(DB.db, 'os', o.id), { faturado: true, forma_pagamento: forma, historico: [...(o.historico || []), { em: new Date().toISOString(), por: state.user.nome, txt: `Faturada: ${money(t.total)} (${forma})` }] });
+    await b.commit();
+    toast('OS faturada e lançada no financeiro.');
+    m.close();
+  };
+}
+
+export function mensagemOS(o) {
+  const e = state.empresa || {};
+  const t = totaisOS(o);
+  const linhas = (o.itens || []).map((i) => `• ${i.qtd}x ${i.nome} — ${money(i.qtd * i.preco)}`);
+  return [
+    `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Aqui é da *${e.nome_fantasia || 'Spider Tech'}*.`,
+    ``, `*OS #${o.numero}* — ${o.equipamento}${o.marcaModelo ? ' ' + o.marcaModelo : ''}`, `Status: *${o.status}*`,
+    o.laudo ? `\nLaudo: ${o.laudo}` : '',
+    linhas.length ? `\n*Orçamento:*\n${linhas.join('\n')}${o.desconto ? `\nDesconto: -${money(o.desconto)}` : ''}\n*Total: ${money(t.total)}*` : '',
+    o.status === 'Aguardando Aprovação' ? '\nPodemos seguir com o serviço? Responda *SIM* para aprovar.' : '',
+    ['Finalizado'].includes(o.status) ? '\nSeu equipamento está pronto para retirada! 🎉' : '',
+  ].filter((x) => x !== '').join('\n');
+}
+
+function drawDetalhe() {
+  const o = DB.get('os', detalheId);
+  if (!o) { el.innerHTML = DB.ready('os') ? empty('OS não encontrada.', 'circle-question') : empty('Carregando…', 'spinner'); return; }
+  const t = totaisOS(o);
+  const cli = DB.get('clientes', o.clienteId) || {};
+  const fone = cli.telefone || o.clienteTelefone;
+  const itens = o.itens || [];
+  el.innerHTML = `
+  <div class="page-head">
+    <div style="display:flex;gap:12px;align-items:center"><a href="#/os" class="icon-btn">${icon('arrow-left')}</a>
+      <div><h1>OS #${o.numero} ${statusBadge(o.status)}</h1><p>${esc(o.equipamento)}${o.marcaModelo ? ' · ' + esc(o.marcaModelo) : ''} — <a href="#/clientes/${o.clienteId}">${esc(o.clienteNome)}</a></p></div></div>
+    <div class="actions">
+      <select id="stSel" class="btn" style="width:auto">${OS_STATUS.map(([s]) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      ${waLink(fone) ? `<a class="btn" id="wa" href="${waLink(fone, mensagemOS(o))}" target="_blank" rel="noopener">${icon('comment')} WhatsApp</a>` : ''}
+      <button class="btn" id="print">${icon('print')} Imprimir</button>
+      <button class="btn" id="edit">${icon('pen')} Editar</button>
+      ${o.faturado ? `<span class="badge b-ok">Faturada</span>` : `<button class="btn btn-ok" id="fat" ${t.total <= 0 ? 'disabled title="Adicione itens primeiro"' : ''}>${icon('dollar-sign')} Faturar</button>`}
+      <button class="icon-btn danger" id="del" title="Excluir OS">${icon('trash')}</button>
+    </div>
+  </div>
+  <div class="grid g-3">
+    <div class="card span-2">
+      <div class="tabs">${[['detalhes', 'Detalhes'], ['itens', `Produtos e serviços (${itens.length})`], ['laudo', 'Laudo técnico'], ['historico', 'Histórico']].map(([k, l]) => `<button class="tab ${aba === k ? 'on' : ''}" data-aba="${k}">${l}</button>`).join('')}</div>
+      <div id="abaBody"></div>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card"><div class="card-head"><h3>${icon('user')} Cliente</h3></div><div class="card-body"><dl class="dl">
+        <dt>Nome</dt><dd><a href="#/clientes/${o.clienteId}">${esc(o.clienteNome)}</a></dd><dt>Telefone</dt><dd class="mono">${esc(fmtPhone(fone) || '—')}</dd>
+        ${cli.documento ? `<dt>CPF/CNPJ</dt><dd>${esc(cli.documento)}</dd>` : ''}</dl></div></div>
+      <div class="card"><div class="card-head"><h3>${icon('calculator')} Valores</h3></div>
+        <div class="totals" style="border-radius:0 0 var(--radius) var(--radius);border-top:0">
+          <div><span>Produtos</span><span class="mono">${money(t.produtos)}</span></div><div><span>Serviços</span><span class="mono">${money(t.servicos)}</span></div>
+          <div><span>Desconto <button class="icon-btn" id="desc" style="width:24px;height:24px">${icon('pen')}</button></span><span class="mono">- ${money(o.desconto)}</span></div>
+          <div class="grand"><span>Total</span><span class="mono">${money(t.total)}</span></div></div></div>
+    </div>
+  </div>`;
+  drawAba(o, t);
+  el.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-aba]'); if (b) { aba = b.dataset.aba; drawDetalhe(); } };
+  el.querySelector('#stSel').onchange = (e) => mudarStatus(o, e.target.value);
+  el.querySelector('#edit').onclick = () => abrirFormOS(o);
+  el.querySelector('#print').onclick = () => imprimirOS(o);
+  el.querySelector('#fat')?.addEventListener('click', () => faturar(o));
+  el.querySelector('#desc').onclick = () => {
+    const m = modal({ title: 'Desconto', body: `<label class="field"><span>Valor do desconto</span><div class="input-prefix"><span>R$</span><input id="dv" inputmode="decimal" value="${String(o.desconto || 0).replace('.', ',')}"></div></label>`, foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>Aplicar</button>` });
+    m.el.querySelector('[data-ok]').onclick = async () => { await salvarItens(o, itens, { desconto: num(m.el.querySelector('#dv').value) }); m.close(); };
+  };
+  el.querySelector('#del').onclick = async () => {
+    if (!(await confirmar(`Excluir a OS #${o.numero}? ${o.faturado ? 'O lançamento no financeiro continuará existindo.' : ''}`))) return;
+    await DB.del('os', o.id);
+    toast(`OS #${o.numero} excluída.`);
+    location.hash = '#/os';
+  };
+}
+
+function drawAba(o, t) {
+  const body = el.querySelector('#abaBody');
+  const itens = o.itens || [];
+  if (aba === 'detalhes') {
+    body.innerHTML = `<div class="card-body"><dl class="dl">
+      <dt>Equipamento</dt><dd>${esc(o.equipamento)}</dd><dt>Marca / modelo</dt><dd>${esc(o.marcaModelo || '—')}</dd>
+      <dt>Série / IMEI</dt><dd class="mono">${esc(o.serial || '—')}</dd><dt>Acessórios</dt><dd>${esc(o.acessorios || '—')}</dd>
+      <dt>Defeito relatado</dt><dd style="white-space:pre-wrap">${esc(o.defeito || '—')}</dd>
+      <dt>Prioridade</dt><dd>${esc(o.prioridade || 'Normal')}</dd><dt>Técnico</dt><dd>${esc(o.tecnicoNome || '—')}</dd>
+      <dt>Entrada</dt><dd>${fmtDate(o.data_inicial)}</dd><dt>Previsão</dt><dd>${fmtDate(o.data_final)}</dd>
+      <dt>Garantia</dt><dd>${o.garantia_dias || 0} dias</dd><dt>Observações</dt><dd style="white-space:pre-wrap">${esc(o.observacoes || '—')}</dd></dl></div>`;
+  } else if (aba === 'itens') {
+    body.innerHTML = `<div class="toolbar"><button class="btn btn-sm" id="addP">${icon('box')} Adicionar produto</button><button class="btn btn-sm" id="addS">${icon('wrench')} Adicionar serviço</button></div>
+      ${itens.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="right">Qtd</th><th class="right">Unitário</th><th class="right">Subtotal</th><th></th></tr></thead><tbody>
+      ${itens.map((i, k) => `<tr><td><div class="cell-main">${esc(i.nome)}</div><div class="cell-sub">${i.tipo === 'produto' ? 'Produto' : 'Serviço'}</div></td><td class="right">${i.qtd}</td><td class="right mono">${money(i.preco)}</td><td class="right mono">${money(i.qtd * i.preco)}</td>
+      <td><div class="acts"><button class="icon-btn danger" data-rm="${k}" title="Remover" ${o.faturado ? 'disabled' : ''}>${icon('xmark')}</button></div></td></tr>`).join('')}
+      </tbody></table></div>` : empty('Nenhum item lançado. Adicione peças e serviços para montar o orçamento.', 'list')}`;
+    body.querySelector('#addP').onclick = () => abrirAddItem(o, 'produto');
+    body.querySelector('#addS').onclick = () => abrirAddItem(o, 'servico');
+    body.querySelectorAll('[data-rm]').forEach((b) => (b.onclick = async () => {
+      const k = Number(b.dataset.rm);
+      const antes = itens.slice();
+      await salvarItens(o, itens.filter((_, i) => i !== k));
+      toast('Item removido.', 'ok', { label: 'Desfazer', run: () => salvarItens(DB.get('os', o.id), antes) });
+    }));
+    if (o.faturado) { body.querySelector('#addP').disabled = true; body.querySelector('#addS').disabled = true; }
+  } else if (aba === 'laudo') {
+    body.innerHTML = `<div class="card-body"><label class="field"><span>Laudo técnico / diagnóstico</span><textarea id="laudo" rows="8" placeholder="Descreva o diagnóstico, o que foi feito e recomendações.">${esc(o.laudo || '')}</textarea></label>
+      <div class="actions" style="margin-top:12px;justify-content:flex-end"><button class="btn btn-primary" id="salvaLaudo">${icon('check')} Salvar laudo</button></div></div>`;
+    body.querySelector('#salvaLaudo').onclick = async () => { await DB.upd('os', o.id, { laudo: body.querySelector('#laudo').value.trim() }); toast('Laudo salvo.'); };
+  } else {
+    const h = (o.historico || []).slice().reverse();
+    body.innerHTML = h.length ? h.map((x) => `<div class="list-row"><span class="ic t-info" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center">${icon('clock')}</span><div class="grow"><div class="cell-main">${esc(x.txt)}</div><div class="cell-sub">${new Date(x.em).toLocaleString('pt-BR')} · ${esc(x.por || '')}</div></div></div>`).join('') : empty('Sem histórico.', 'clock');
+  }
+}
+
+export default {
+  title: 'Ordens de serviço',
+  mount(e, params) { el = e; detalheId = params[0] || null; if (detalheId) { aba = 'detalhes'; drawDetalhe(); } else mountLista(); },
+  refresh(name) {
+    if (!['os', 'clientes', 'usuarios', 'produtos', 'servicos'].includes(name)) return;
+    if (detalheId) { if (document.activeElement?.id !== 'laudo') drawDetalhe(); } else drawLista();
+  },
+};

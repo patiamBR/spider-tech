@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% block header %}Configurações &amp; Gestão da Empresa{% endblock %}
+{% block content %}
+<div class="row g-4">
+    <!-- Dados da Empresa -->
+    <div class="col-12 col-lg-7">
+        <form method="POST" class="card-modern p-4">
+            <h5 class="fw-bold mb-3 border-bottom pb-2"><i class="fa-solid fa-building me-2 text-primary"></i>Dados Cadastrais da Spider Tech</h5>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Nome Fantasia</label>
+                    <input type="text" name="nome_fantasia" class="form-control" value="{{ empresa.nome_fantasia or 'Spider Tech' }}" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Razão Social</label>
+                    <input type="text" name="razao_social" class="form-control" value="{{ empresa.razao_social or 'Spider Tech Manutenção & Informática Ltda' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">CNPJ</label>
+                    <input type="text" name="cnpj" class="form-control" value="{{ empresa.cnpj or '00.000.000/0001-00' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Telefone Fixo / WhatsApp</label>
+                    <input type="text" name="telefone" class="form-control" value="{{ empresa.telefone or '(67) 3333-0000' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">Email de Contato</label>
+                    <input type="email" name="email" class="form-control" value="{{ empresa.email or 'contato@spidertech.com.br' }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">WhatsApp de Atendimento</label>
+                    <input type="text" name="whatsapp" class="form-control" value="{{ empresa.whatsapp or '(67) 99999-0000' }}">
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label small fw-semibold">Endereço Completo</label>
+                    <input type="text" name="endereco" class="form-control" value="{{ empresa.endereco or 'Rua Principal, 100 - Centro' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">Cidade / UF</label>
+                    <div class="input-group">
+                        <input type="text" name="cidade" class="form-control" value="{{ empresa.cidade or 'Campo Grande' }}">
+                        <input type="text" name="uf" class="form-control" style="max-width: 60px;" value="{{ empresa.uf or 'MS' }}">
+                    </div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small fw-semibold">Termo Padrão de Garantia Impresso na OS</label>
+                    <textarea name="termo_garantia" class="form-control" rows="4">{{ empresa.termo_garantia or '' }}</textarea>
+                </div>
+                <div class="col-12 text-end">
+                    <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-save me-1"></i> Salvar Dados da Empresa</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Gestão de Usuários & Backup -->
+    <div class="col-12 col-lg-5">
+        <!-- Backup -->
+        <div class="card-modern p-4 mb-4">
+            <h6 class="fw-bold mb-2"><i class="fa-solid fa-database text-info me-2"></i>Backup Completo do Sistema</h6>
+            <p class="text-muted small">Baixe uma cópia instantânea do banco de dados SQLite com todos os clientes, OS, produtos e vendas.</p>
+            <a href="{{ url_for('backup') }}" class="btn btn-outline-info btn-sm w-100 fw-bold">
+                <i class="fa-solid fa-download me-1"></i> Baixar Arquivo do Banco (.db)
+            </a>
+        </div>
+
+        <!-- Lista de Usuários e Técnicos -->
+        <div class="card-modern p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="fa-solid fa-users-gear text-primary me-2"></i>Técnicos &amp; Usuários</h6>
+                <button class="btn btn-xs btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalAddUsuario">
+                    <i class="fa-solid fa-plus"></i> Novo Usuário
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead><tr><th>Nome</th><th>Cargo</th><th>Email</th><th class="text-end">Ações</th></tr></thead>
+                    <tbody>
+                        {% for u in usuarios %}
+                        <tr>
+                            <td class="fw-semibold">{{ u.nome }} {% if not u.ativo %}<span class="badge bg-danger-subtle text-danger">Inativo</span>{% endif %}</td>
+                            <td><span class="badge bg-secondary-subtle text-secondary">{{ u.cargo }}</span></td>
+                            <td class="small text-muted">{{ u.email }}</td>
+                            <td class="text-end">
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" title="Editar Usuário"
+                                        data-id="{{ u.id }}"
+                                        data-nome="{{ u.nome }}"
+                                        data-email="{{ u.email }}"
+                                        data-cargo="{{ u.cargo }}"
+                                        data-telefone="{{ u.telefone or '' }}"
+                                        data-ativo="{{ u.ativo }}"
+                                        onclick="abrirEditUsuario(this)">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    {% if u.id != session.get('user_id') %}
+                                    <form method="POST" action="{{ url_for('usuarios_excluir', id=u.id) }}" onsubmit="return confirm('Excluir este usuário?')" class="d-inline">
+                                        <button type="submit" class="btn btn-xs btn-outline-danger py-0 px-2" title="Excluir Usuário">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Novo Usuário -->
+<div class="modal fade" id="modalAddUsuario" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" method="POST" action="{{ url_for('usuarios_adicionar') }}">
+            <div class="modal-header"><h5 class="modal-title fw-bold">Novo Usuário / Técnico</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label small fw-semibold">Nome Completo</label><input type="text" name="nome" class="form-control" required></div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Email de Login</label><input type="email" name="email" class="form-control" required></div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Senha</label><input type="password" name="senha" class="form-control" required></div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Cargo / Função</label>
+                    <select name="cargo" class="form-select">
+                        <option value="Técnico Especialista">Técnico Especialista</option>
+                        <option value="Técnico Hardware">Técnico Hardware</option>
+                        <option value="Atendente / Balcão">Atendente / Balcão</option>
+                        <option value="Administrador">Administrador</option>
+                    </select>
+                </div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Telefone</label><input type="text" name="telefone" class="form-control"></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Cadastrar</button></div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Editar Usuário -->
+<div class="modal fade" id="modalEditUsuario" tabindex="-1">
+    <div class="modal-dialog">
+        <form class="modal-content" id="formEditUsuario" method="POST">
+            <div class="modal-header"><h5 class="modal-title fw-bold"><i class="fa-solid fa-user-pen text-primary me-2"></i>Editar Usuário / Técnico</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label small fw-semibold">Nome Completo</label><input type="text" name="nome" id="editUserNome" class="form-control" required></div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Email de Login</label><input type="email" name="email" id="editUserEmail" class="form-control" required></div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Nova Senha <small class="text-muted">(deixe em branco para manter a atual)</small></label><input type="password" name="senha" class="form-control" placeholder="Opcional"></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Cargo / Função</label>
+                        <select name="cargo" id="editUserCargo" class="form-select">
+                            <option value="Técnico Especialista">Técnico Especialista</option>
+                            <option value="Técnico Hardware">Técnico Hardware</option>
+                            <option value="Atendente / Balcão">Atendente / Balcão</option>
+                            <option value="Administrador">Administrador</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Status</label>
+                        <select name="ativo" id="editUserAtivo" class="form-select">
+                            <option value="1">Ativo</option>
+                            <option value="0">Inativo</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Telefone</label><input type="text" name="telefone" id="editUserTelefone" class="form-control"></div>
+            </div>
+            <div class="modal-footer"><button type="submit" class="btn btn-primary">Salvar Alterações</button></div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function abrirEditUsuario(btn) {
+    const id = btn.dataset.id;
+    document.getElementById('formEditUsuario').action = '/usuarios/editar/' + id;
+    document.getElementById('editUserNome').value = btn.dataset.nome || '';
+    document.getElementById('editUserEmail').value = btn.dataset.email || '';
+    document.getElementById('editUserCargo').value = btn.dataset.cargo || 'Técnico Especialista';
+    document.getElementById('editUserTelefone').value = btn.dataset.telefone || '';
+    document.getElementById('editUserAtivo').value = btn.dataset.ativo || '1';
+    new bootstrap.Modal(document.getElementById('modalEditUsuario')).show();
+}
+</script>
+{% endblock %}

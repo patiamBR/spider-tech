@@ -1,0 +1,1495 @@
+{% extends 'base.html' %}
+{% block header %}WhatsApp — Central de Atendimento{% endblock %}
+{% block extra_css %}
+<style>
+    .qr-container {
+        background: #ffffff;
+        padding: 16px;
+        border-radius: 20px;
+        display: inline-block;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+        border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+
+    /* WhatsApp Status Strip */
+    .wpp-status-bar {
+        padding: 14px 22px;
+        margin-bottom: 18px;
+    }
+
+    /* Full-Height iOS Glass WhatsApp Shell */
+    .wpp-chat-shell {
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        height: calc(100vh - 215px);
+        min-height: 580px;
+        max-height: 820px;
+    }
+    @media (max-width: 991.98px) {
+        .wpp-chat-shell { grid-template-columns: 1fr; height: auto; max-height: none; }
+        .wpp-chat-sidebar { height: 300px; border-right: none !important; border-bottom: 1px solid var(--glass-border-subtle); }
+        .wpp-chat-main { height: 540px; }
+    }
+
+    /* Left Conversations Sidebar */
+    .wpp-chat-sidebar {
+        border-right: 1px solid var(--glass-border-subtle);
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: hidden;
+        background: var(--card-header-bg);
+    }
+    .wpp-sidebar-head {
+        padding: 16px 18px 12px;
+        border-bottom: 1px solid var(--glass-border-subtle);
+    }
+    .wpp-search-wrap {
+        position: relative;
+    }
+    .wpp-search-wrap i {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--label-tertiary);
+        font-size: 0.82rem;
+        pointer-events: none;
+    }
+    .wpp-search-input {
+        padding-left: 36px !important;
+        border-radius: 999px !important;
+        font-size: 0.84rem !important;
+    }
+    .wpp-chat-list {
+        overflow-y: auto;
+        flex: 1;
+        min-height: 0;
+        padding: 8px 10px;
+    }
+    .wpp-chat-item {
+        padding: 11px 12px;
+        border-radius: 16px;
+        cursor: pointer;
+        transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+        border: 1px solid transparent;
+        margin-bottom: 4px;
+        position: relative;
+    }
+    .wpp-chat-item:hover {
+        background: var(--surface-soft);
+    }
+    .wpp-chat-item.active {
+        background: rgba(0, 122, 255, 0.14);
+        border-color: rgba(0, 122, 255, 0.28);
+        box-shadow: 0 4px 14px rgba(0, 122, 255, 0.08);
+    }
+    .wpp-chat-item.active::before {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 12px;
+        bottom: 12px;
+        width: 3px;
+        border-radius: 999px;
+        background: var(--accent-primary);
+    }
+
+    /* Avatars */
+    .wpp-avatar {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, rgba(0, 122, 255, 0.22), rgba(88, 86, 214, 0.25));
+        color: var(--accent-primary);
+        font-weight: 700;
+        font-size: 1rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        position: relative;
+        overflow: hidden;
+        border: 1.5px solid var(--glass-border);
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+    }
+    .wpp-avatar.sm {
+        width: 34px;
+        height: 34px;
+        font-size: 0.82rem;
+    }
+    .wpp-avatar.md {
+        width: 42px;
+        height: 42px;
+        font-size: 0.92rem;
+    }
+    .wpp-avatar img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* Right Chat Stage */
+    .wpp-chat-main {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        height: 100%;
+        overflow: hidden;
+    }
+    .wpp-chat-header {
+        padding: 13px 22px;
+        border-bottom: 1px solid var(--glass-border-subtle);
+        background: var(--card-header-bg);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 68px;
+    }
+    .wpp-messages-box {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 20px 26px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background-image: radial-gradient(rgba(128, 128, 140, 0.14) 1px, transparent 1px);
+        background-size: 22px 22px;
+    }
+
+    /* Date Divider Pill */
+    .wpp-date-divider {
+        align-self: center;
+        background: var(--btn-action-bg);
+        border: 1px solid var(--glass-border-subtle);
+        color: var(--label-secondary);
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 4px 14px;
+        border-radius: 999px;
+        margin: 10px 0 6px;
+        backdrop-filter: blur(12px);
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    /* Message Bubbles */
+    .wpp-msg-row {
+        display: flex;
+        flex-direction: column;
+        max-width: 68%;
+        animation: msgPop 0.16s ease-out;
+    }
+    @keyframes msgPop {
+        from { opacity: 0; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    .wpp-msg-row.me { align-self: flex-end; align-items: flex-end; }
+    .wpp-msg-row.other { align-self: flex-start; align-items: flex-start; }
+
+    .wpp-msg-bubble {
+        padding: 8px 13px 6px;
+        border-radius: 16px;
+        font-size: 0.9rem;
+        line-height: 1.4;
+        word-break: break-word;
+        min-width: 72px;
+        position: relative;
+    }
+    .wpp-msg-text {
+        white-space: pre-wrap;
+        margin: 0;
+    }
+    .wpp-msg-row.me .wpp-msg-bubble {
+        background: linear-gradient(135deg, #0a84ff 0%, #0066d6 100%);
+        color: #ffffff;
+        border-bottom-right-radius: 5px;
+        box-shadow: 0 4px 14px rgba(0, 122, 255, 0.24);
+    }
+    .wpp-msg-row.other .wpp-msg-bubble {
+        background: var(--surface-card-inner);
+        color: var(--label-primary);
+        border: 1px solid var(--glass-border-subtle);
+        border-bottom-left-radius: 5px;
+        box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+    }
+    .wpp-msg-meta {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 4px;
+        font-size: 0.68rem;
+        line-height: 1;
+        margin-top: 3px;
+        opacity: 0.78;
+    }
+    .wpp-msg-row.me .wpp-msg-meta { color: rgba(255, 255, 255, 0.85); }
+    .wpp-msg-row.other .wpp-msg-meta { color: var(--label-tertiary); }
+
+    /* Media inside Bubbles */
+    .wpp-media-img {
+        max-width: 280px;
+        max-height: 300px;
+        border-radius: 12px;
+        display: block;
+        cursor: zoom-in;
+        object-fit: cover;
+        margin-bottom: 6px;
+    }
+    .wpp-media-sticker {
+        max-width: 135px;
+        max-height: 135px;
+        display: block;
+    }
+    .wpp-audio-wrap {
+        background: rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        padding: 4px 8px;
+        display: inline-flex;
+        align-items: center;
+    }
+    .wpp-msg-row.other .wpp-audio-wrap {
+        background: var(--surface-soft);
+    }
+    .wpp-media-audio {
+        width: 245px;
+        max-width: 100%;
+        height: 36px;
+    }
+    .wpp-media-video {
+        max-width: 300px;
+        max-height: 270px;
+        border-radius: 12px;
+        display: block;
+        margin-bottom: 6px;
+    }
+
+    /* Composer Bar */
+    .wpp-composer {
+        padding: 12px 18px;
+        border-top: 1px solid var(--glass-border-subtle);
+        background: var(--card-header-bg);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .wpp-composer-input {
+        border-radius: 999px !important;
+        padding: 9px 18px !important;
+    }
+    .wpp-icon-btn {
+        width: 38px !important;
+        height: 38px !important;
+        border-radius: 50% !important;
+        padding: 0 !important;
+        flex-shrink: 0;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Barra de Status WhatsApp -->
+<div class="card-modern wpp-status-bar">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div id="statusDot" class="rounded-circle p-2 bg-secondary" style="width: 16px; height: 16px;"></div>
+            <div>
+                <div class="d-flex align-items-center gap-2">
+                    <h6 class="mb-0 fw-bold tracking-tight" id="statusTitle">WhatsApp Desconectado</h6>
+                    <span id="statusBadge" class="badge bg-secondary-subtle text-secondary rounded-pill" style="font-size: 0.72rem;">Aguardando Pareamento</span>
+                </div>
+                <div class="small text-muted" id="statusSubtitle" style="font-size: 0.8rem;">Pareie seu WhatsApp escaneando o QR Code para sincronizar conversas e enviar mensagens.</div>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-wrap" id="actionButtons">
+            <button class="btn btn-outline-dark btn-sm" data-bs-toggle="modal" data-bs-target="#modalContatosWpp">
+                <i class="fa-solid fa-address-book text-primary"></i> Contatos
+            </button>
+            <button class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalEnvioDireto">
+                <i class="fa-solid fa-paper-plane"></i> Disparo Rápido
+            </button>
+            <button id="btnConectar" class="btn btn-success btn-sm" onclick="abrirModalQr()">
+                <i class="fa-solid fa-qrcode"></i> Conectar QR Code
+            </button>
+            <button id="btnDesconectar" class="btn btn-outline-danger btn-sm d-none" onclick="desconectarWpp()">
+                <i class="fa-solid fa-power-off"></i> Desconectar
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Central de Conversas WhatsApp Web (iOS Glass) -->
+<div class="card-modern">
+    <div class="wpp-chat-shell">
+        <!-- Lista Lateral de Conversas -->
+        <div class="wpp-chat-sidebar">
+            <div class="wpp-sidebar-head">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold fs-6">Conversas</span>
+                        <span class="badge bg-primary-subtle text-primary rounded-pill" id="wppChatsCount" style="font-size: 0.72rem;">0</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-1">
+                        <button type="button" class="btn btn-xs btn-light" onclick="abrirModalNovaConversa()" title="Nova Conversa">
+                            <i class="fa-solid fa-comment-medical text-primary"></i>
+                        </button>
+                        <button type="button" class="btn btn-xs btn-light" onclick="abrirModalNovoContato()" title="Adicionar Novo Contato">
+                            <i class="fa-solid fa-user-plus text-success"></i>
+                        </button>
+                        <button type="button" class="btn btn-xs btn-light" onclick="carregarConversasWpp(true)" title="Atualizar conversas e agenda">
+                            <i class="fa-solid fa-rotate"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="wpp-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" class="form-control form-control-sm wpp-search-input" id="wppChatSearch" placeholder="Pesquisar contato ou mensagem..." oninput="filtrarConversas(this.value)">
+                </div>
+            </div>
+            <div class="wpp-chat-list" id="wppChatList">
+                <div class="text-center text-muted small py-5 px-3">
+                    Conecte seu WhatsApp para carregar e sincronizar suas conversas automaticamente.
+                </div>
+            </div>
+        </div>
+
+        <!-- Área Principal da Conversa -->
+        <div class="wpp-chat-main">
+            <div class="wpp-chat-header" id="wppActiveHeader">
+                <div class="d-flex align-items-center gap-2 text-muted small">
+                    <i class="fa-brands fa-whatsapp text-success fs-4"></i>
+                    <span>Selecione uma conversa à esquerda para iniciar o atendimento</span>
+                </div>
+            </div>
+
+            <div class="wpp-messages-box" id="wppMessagesBox">
+                <div class="m-auto text-center p-4 rounded-4" style="max-width: 360px; background: var(--btn-action-bg); border: 1px solid var(--glass-border-subtle);">
+                    <i class="fa-brands fa-whatsapp text-success fa-3x mb-3 opacity-75"></i>
+                    <h6 class="fw-bold mb-1">WhatsApp Integrado Spider Tech</h6>
+                    <p class="small text-muted mb-0">Selecione um cliente na lista ao lado para ler o histórico, ouvir áudios, ver fotos/vídeos e responder em tempo real.</p>
+                </div>
+            </div>
+
+            <!-- Barra de Anexo Pendente -->
+            <div class="p-2 px-3 border-top d-none align-items-center justify-content-between gap-2" id="wppPendingMediaBar" style="background: var(--surface-soft);">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <div id="wppPendingThumb"></div>
+                    <div class="min-w-0">
+                        <div class="small fw-semibold text-truncate" id="wppPendingName" style="max-width: 300px;"></div>
+                        <div class="text-muted" id="wppPendingSize" style="font-size: 0.72rem;"></div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-xs btn-outline-danger" onclick="limparAnexoPendente()" title="Remover anexo">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Barra de Gravação de Voz -->
+            <div class="p-2 px-3 border-top d-none align-items-center justify-content-between gap-2" id="wppRecordingBar" style="background: rgba(255, 59, 48, 0.1);">
+                <div class="d-flex align-items-center gap-2 text-danger fw-semibold small">
+                    <span class="rounded-circle bg-danger d-inline-block" style="width: 10px; height: 10px;"></span>
+                    <span>Gravando mensagem de voz... <span id="wppRecordTimer">00:00</span></span>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="cancelarGravacaoAudio()">Cancelar</button>
+                    <button type="button" class="btn btn-xs btn-success" onclick="enviarGravacaoAudio()">
+                        <i class="fa-solid fa-paper-plane"></i> Enviar Áudio
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Envio -->
+            <form class="wpp-composer d-none" id="wppReplyForm" onsubmit="enviarRespostaChat(event)">
+                <input type="file" id="wppMediaInput" class="d-none" accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.zip,.txt,.rar" onchange="prepararAnexoArquivo(this.files[0]); this.value='';">
+                <button type="button" class="btn btn-light wpp-icon-btn" id="wppAttachBtn" title="Anexar Documento, Imagem, Áudio ou Vídeo" onclick="document.getElementById('wppMediaInput').click()">
+                    <i class="fa-solid fa-paperclip"></i>
+                </button>
+                <input type="text" class="form-control form-control-sm flex-grow-1 wpp-composer-input" id="wppReplyInput" placeholder="Digite uma mensagem, cole uma imagem (Ctrl+V) ou arraste um arquivo..." autocomplete="off">
+                <button type="button" class="btn btn-light wpp-icon-btn" id="wppRecordBtn" title="Gravar Mensagem de Voz" onclick="iniciarGravacaoAudio()">
+                    <i class="fa-solid fa-microphone text-danger"></i>
+                </button>
+                <button type="submit" class="btn btn-success wpp-icon-btn" id="wppReplyBtn" title="Enviar">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Pareamento QR Code -->
+<div class="modal fade" id="modalQrCode" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center p-4">
+            <div class="mb-3">
+                <h4 class="fw-bold mb-1">Conectar WhatsApp ao Spider Tech</h4>
+                <p class="text-muted small mb-0">Aponte a câmera do seu celular com o WhatsApp aberto</p>
+            </div>
+            <div class="my-3">
+                <div class="qr-container" id="qrWrapper">
+                    <div id="qrLoading" class="py-5 px-4 text-muted">
+                        <div class="spinner-border text-primary mb-2" role="status"></div>
+                        <div class="small">Gerando QR Code seguro...</div>
+                    </div>
+                    <img id="qrCodeImg" src="" alt="QR Code WhatsApp" class="d-none" style="width: 260px; height: 260px;">
+                </div>
+            </div>
+            <div class="text-start p-3 rounded-3 small mb-3" style="background: var(--surface-soft); line-height: 1.6;">
+                <strong>Instruções no Celular:</strong><br>
+                1. Abra o WhatsApp no seu smartphone.<br>
+                2. Toque em <strong>Mais opções</strong> (Android) ou <strong>Configurações</strong> (iPhone).<br>
+                3. Selecione <strong>Aparelhos conectados</strong> e toque em <strong>Conectar um aparelho</strong>.<br>
+                4. Aponte a câmera para o QR Code acima.
+            </div>
+            <button type="button" class="btn btn-outline-secondary w-100" data-bs-dismiss="modal">Fechar Janela</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Disparo Rápido Direto -->
+<div class="modal fade" id="modalEnvioDireto" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-brands fa-whatsapp text-success me-2"></i>Disparo Real de Mensagem</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="sendAlert" class="alert d-none small py-2"></div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Número de Destino (com DDD)</label>
+                    <input type="text" id="directTo" class="form-control" placeholder="Ex: 67999998888">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Mensagem</label>
+                    <textarea id="directMsg" class="form-control" rows="4" placeholder="Digite a mensagem que será enviada para o cliente..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success" id="btnEnviarMensagem" onclick="enviarMensagemReal()">
+                    <i class="fa-solid fa-paper-plane me-1"></i> Enviar Agora
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Contatos Sincronizados -->
+<div class="modal fade" id="modalContatosWpp" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-address-book text-primary me-2"></i>Contatos Sincronizados do WhatsApp</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="p-3 border-bottom">
+                    <input type="text" class="form-control form-control-sm" id="buscaContatoWpp" placeholder="Filtrar contato..." oninput="filtrarContatosLista(this.value)">
+                </div>
+                <div class="table-responsive" style="max-height: 400px;">
+                    <table class="table table-hover mb-0">
+                        <thead><tr><th>Contato</th><th>Telefone</th><th class="text-end">Ação</th></tr></thead>
+                        <tbody id="contatosListTbody">
+                            <tr><td colspan="3" class="text-center text-muted py-4">Carregando contatos sincronizados...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nova Conversa (Escolher Contato) -->
+<div class="modal fade" id="modalNovaConversa" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-comment-medical text-primary me-2"></i>Nova Conversa</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div class="p-3 border-bottom" style="background: var(--surface-soft);">
+                    <input type="text" class="form-control form-control-sm mb-2" id="novaConvSearch" placeholder="Pesquisar contato pelo nome ou número..." oninput="filtrarModalNovaConversa(this.value)">
+                    <div class="d-flex gap-2">
+                        <input type="text" class="form-control form-control-sm" id="novaConvManualPhone" placeholder="Ou digite um número com DDD (ex: 67999998888)">
+                        <button type="button" class="btn btn-xs btn-primary flex-shrink-0 px-3" onclick="iniciarConversaNumeroManual()">
+                            Abrir
+                        </button>
+                    </div>
+                </div>
+                <div id="novaConvList" style="max-height: 390px; overflow-y: auto; padding: 8px;">
+                    <div class="text-center text-muted small py-4">Carregando contatos...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Novo Contato + Integração Google Contacts -->
+<div class="modal fade" id="modalNovoContatoWpp" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="fa-solid fa-user-plus text-success me-2"></i>Adicionar Novo Contato</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Aviso e Integração Google Contacts -->
+                <div class="p-3 rounded-4 mb-3 border" style="background: var(--surface-soft);">
+                    <div class="d-flex align-items-start justify-content-between gap-2 flex-wrap">
+                        <div class="d-flex align-items-start gap-2" style="max-width: 78%;">
+                            <i class="fa-brands fa-google text-primary fs-5 mt-1"></i>
+                            <div>
+                                <div class="fw-bold small" id="googleStatusTitle">Sincronização com a Agenda do Celular</div>
+                                <div class="text-muted" id="googleStatusDesc" style="font-size: 0.78rem;">
+                                    Para que os contatos criados aqui sincronizem automaticamente com a agenda do seu celular, faça login com sua <strong>Conta Google</strong>.
+                                </div>
+                            </div>
+                        </div>
+                        <div id="googleActionArea" class="d-flex flex-column gap-1 align-items-end">
+                            <button type="button" class="btn btn-xs btn-primary" onclick="acaoBotaoGoogle()">
+                                <i class="fa-brands fa-google"></i> Vincular Google
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Configuração OAuth Google Cloud (exibida quando ainda não há Client ID configurado) -->
+                    <div id="googleCredsBox" class="mt-3 pt-3 border-top d-none">
+                        <div class="small fw-semibold mb-1">Configurar Credenciais OAuth 2.0 (Google People API)</div>
+                        <div class="text-muted mb-2" style="font-size: 0.74rem;">
+                            No <a href="https://console.cloud.google.com/apis/credentials" target="_blank">Google Cloud Console</a>, ative a <strong>Google People API</strong>, crie um <em>ID do cliente OAuth 2.0 (Aplicativo da Web)</em> com URI de redirecionamento:<br>
+                            <code id="googleRedirectUriText">http://127.0.0.1:5000/google/callback</code>
+                        </div>
+                        <div class="mb-2">
+                            <input type="text" id="googleClientIdInput" class="form-control form-control-sm mb-2" placeholder="Client ID (xxx.apps.googleusercontent.com)">
+                            <input type="password" id="googleClientSecretInput" class="form-control form-control-sm mb-2" placeholder="Client Secret">
+                            <textarea id="googleCredsJsonInput" class="form-control form-control-sm" rows="2" placeholder="Ou cole aqui o conteúdo do arquivo credentials.json baixado do Google"></textarea>
+                        </div>
+                        <button type="button" class="btn btn-xs btn-primary w-100" onclick="salvarCredenciaisELogarGoogle()">
+                            <i class="fa-brands fa-google me-1"></i> Salvar e Entrar com Conta Google
+                        </button>
+                    </div>
+                </div>
+
+                <div id="novoContatoAlert" class="alert d-none small py-2 mb-3"></div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Nome do Contato <span class="text-danger">*</span></label>
+                    <input type="text" id="novoContatoNome" class="form-control" placeholder="Ex: João Silva">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Telefone / WhatsApp com DDD <span class="text-danger">*</span></label>
+                    <input type="text" id="novoContatoTelefone" class="form-control" placeholder="Ex: (67) 99999-8888">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Email (Opcional)</label>
+                    <input type="email" id="novoContatoEmail" class="form-control" placeholder="Ex: cliente@email.com">
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="novoContatoSalvarCliente" checked>
+                    <label class="form-check-label small" for="novoContatoSalvarCliente">
+                        Cadastrar também no módulo de <strong>Clientes</strong> do sistema
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success" id="btnSalvarNovoContato" onclick="salvarNovoContatoWpp()">
+                    <i class="fa-solid fa-check"></i> Salvar Contato e Conversar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Preview Imagem em Tela Cheia -->
+<div class="modal fade" id="modalMediaPreview" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content p-2 text-center">
+            <div class="modal-header border-0 py-2">
+                <span class="small text-muted fw-semibold">Visualização de Mídia</span>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2">
+                <img id="mediaPreviewImg" src="" alt="Mídia" style="max-width: 100%; max-height: 75vh; border-radius: 14px;">
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let wppStatusPoll = null;
+let contatosCache = [];
+let chatsCache = [];
+let activeChatJid = null;
+let activeChatObj = null;
+let lastRenderedSig = '';
+let pendingAttachment = null;
+let mediaRecorder = null;
+let recordedChunks = [];
+let recordInterval = null;
+let recordSeconds = 0;
+
+function escapeHtml(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function formatarHoraMsg(ts) {
+    if (!ts) return '';
+    return new Date(ts * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatarHoraLista(ts) {
+    if (!ts) return '';
+    const d = new Date(ts * 1000);
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) {
+        return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+function formatarDiaGrupo(ts) {
+    if (!ts) return '';
+    const d = new Date(ts * 1000);
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) return 'Hoje';
+    const ontem = new Date(now);
+    ontem.setDate(now.getDate() - 1);
+    if (d.toDateString() === ontem.toDateString()) return 'Ontem';
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function renderAvatarHtml(jid, name, sizeClass) {
+    const label = String(name || jid || '?').trim();
+    const initial = label ? label[0].toUpperCase() : '?';
+    const cls = sizeClass ? `wpp-avatar ${sizeClass}` : 'wpp-avatar';
+    const src = '/whatsapp/api/avatar/' + encodeURIComponent(jid || '');
+    return `<div class="${cls}"><span>${escapeHtml(initial)}</span><img src="${src}" loading="lazy" alt="" onerror="this.style.display='none'"></div>`;
+}
+
+function checkWppStatus() {
+    fetch('/whatsapp/api/status')
+        .then(r => r.json())
+        .then(data => {
+            const dot = document.getElementById('statusDot');
+            const title = document.getElementById('statusTitle');
+            const badge = document.getElementById('statusBadge');
+            const sub = document.getElementById('statusSubtitle');
+            const btnConectar = document.getElementById('btnConectar');
+            const btnDesconectar = document.getElementById('btnDesconectar');
+            const qrImg = document.getElementById('qrCodeImg');
+            const qrLoading = document.getElementById('qrLoading');
+
+            if (data.connected) {
+                dot.className = 'rounded-circle p-2 bg-success';
+                dot.style.boxShadow = '0 0 12px #34c759';
+                title.innerText = 'WhatsApp Conectado';
+                badge.className = 'badge bg-success-subtle text-success rounded-pill';
+                badge.innerText = 'Online · ' + (data.user || 'Pareado');
+                sub.innerText = 'Sessão sincronizada em tempo real. Áudios, mídias e mensagens habilitados.';
+                btnConectar.classList.add('d-none');
+                btnDesconectar.classList.remove('d-none');
+
+                const qrModalEl = document.getElementById('modalQrCode');
+                const modalInst = bootstrap.Modal.getInstance(qrModalEl);
+                if (modalInst) modalInst.hide();
+            } else {
+                dot.className = 'rounded-circle p-2 bg-secondary';
+                dot.style.boxShadow = 'none';
+                title.innerText = data.service_offline ? 'Iniciando Serviço WhatsApp...' : 'WhatsApp Desconectado';
+                badge.className = 'badge bg-secondary-subtle text-secondary rounded-pill';
+                badge.innerText = data.service_offline ? 'Inicializando' : 'Desconectado';
+                sub.innerText = data.service_offline
+                    ? 'Aguardando o microserviço WhatsApp (porta 5001) iniciar...'
+                    : 'Pareie seu WhatsApp escaneando o QR Code para sincronizar conversas e enviar mensagens.';
+                btnConectar.classList.remove('d-none');
+                btnDesconectar.classList.add('d-none');
+
+                if (data.qr) {
+                    qrImg.src = data.qr;
+                    qrImg.classList.remove('d-none');
+                    qrLoading.classList.add('d-none');
+                } else {
+                    qrImg.classList.add('d-none');
+                    qrLoading.classList.remove('d-none');
+                }
+            }
+        })
+        .catch(() => {});
+}
+
+function abrirModalQr() {
+    new bootstrap.Modal(document.getElementById('modalQrCode')).show();
+    checkWppStatus();
+}
+
+function desconectarWpp() {
+    if (confirm('Deseja realmente desconectar este aparelho de WhatsApp do sistema?')) {
+        fetch('/whatsapp/api/disconnect', { method: 'POST' })
+            .then(r => r.json())
+            .then(() => {
+                alert('Aparelho desconectado.');
+                checkWppStatus();
+            });
+    }
+}
+
+function prepararEnvioReal(telefone, nome) {
+    document.getElementById('directTo').value = telefone;
+    document.getElementById('directMsg').value = 'Olá, ' + nome + '! Aqui é da Spider Tech.';
+    new bootstrap.Modal(document.getElementById('modalEnvioDireto')).show();
+}
+
+function enviarMensagemReal() {
+    const to = document.getElementById('directTo').value.trim();
+    const message = document.getElementById('directMsg').value.trim();
+    const alertBox = document.getElementById('sendAlert');
+    const btn = document.getElementById('btnEnviarMensagem');
+
+    if (!to || !message) {
+        alert('Preencha o destinatário e a mensagem.');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando...';
+
+    fetch('/whatsapp/api/send', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ to, message })
+    })
+    .then(r => r.json())
+    .then(res => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane me-1"></i> Enviar Agora';
+        alertBox.classList.remove('d-none', 'alert-danger', 'alert-success');
+        if (res.ok) {
+            alertBox.classList.add('alert-success');
+            alertBox.innerText = 'Mensagem enviada com sucesso para o WhatsApp!';
+            setTimeout(() => {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('modalEnvioDireto'));
+                if (modal) modal.hide();
+                alertBox.classList.add('d-none');
+            }, 1500);
+        } else {
+            alertBox.classList.add('alert-danger');
+            alertBox.innerText = 'Erro ao enviar: ' + (res.error || 'Verifique se o aparelho está conectado.');
+        }
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane me-1"></i> Enviar Agora';
+        alertBox.classList.remove('d-none');
+        alertBox.classList.add('alert-danger');
+        alertBox.innerText = 'Falha de comunicação com o servidor WhatsApp.';
+    });
+}
+
+function carregarContatosWpp() {
+    fetch('/whatsapp/api/contacts')
+        .then(r => r.json())
+        .then(list => {
+            contatosCache = Array.isArray(list) ? list : [];
+            renderContatosLista(contatosCache);
+        })
+        .catch(() => {});
+}
+
+function renderContatosLista(list) {
+    const tbody = document.getElementById('contatosListTbody');
+    if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">Nenhum contato sincronizado ainda. Conecte o WhatsApp para sincronizar.</td></tr>';
+        return;
+    }
+    let html = '';
+    list.forEach(c => {
+        html += `
+            <tr>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        ${renderAvatarHtml(c.id, c.name || c.phone, 'sm')}
+                        <span class="fw-semibold">${escapeHtml(c.name || 'Sem nome')}</span>
+                    </div>
+                </td>
+                <td>${escapeHtml(c.phone || '-')}</td>
+                <td class="text-end">
+                    <button class="btn btn-xs btn-outline-success" onclick="prepararEnvioReal('${escapeHtml(c.phone)}', '${escapeHtml(c.name || '').replace(/'/g, "\\'")}')">
+                        <i class="fa-brands fa-whatsapp"></i> Mensagem
+                    </button>
+                </td>
+            </tr>
+        `;
+    });
+    tbody.innerHTML = html;
+}
+
+function filtrarContatosLista(term) {
+    const q = term.toLowerCase().trim();
+    if (!q) {
+        renderContatosLista(contatosCache);
+        return;
+    }
+    const filtered = contatosCache.filter(c => (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q));
+    renderContatosLista(filtered);
+}
+
+function carregarConversasWpp(showSpinner) {
+    const listEl = document.getElementById('wppChatList');
+    if (showSpinner && chatsCache.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-muted small py-4"><span class="spinner-border spinner-border-sm me-1"></span> Sincronizando...</div>';
+    }
+    const doFetch = () => fetch('/whatsapp/api/chats')
+        .then(r => r.json())
+        .then(data => {
+            if (!Array.isArray(data)) return;
+            chatsCache = data;
+            document.getElementById('wppChatsCount').innerText = chatsCache.length;
+            filtrarConversas(document.getElementById('wppChatSearch')?.value || '');
+        })
+        .catch(() => {});
+
+    if (showSpinner) {
+        fetch('/whatsapp/api/resync-contacts', { method: 'POST' })
+            .finally(doFetch);
+    } else {
+        doFetch();
+    }
+}
+
+function filtrarConversas(term) {
+    const q = (term || '').toLowerCase().trim();
+    const list = q
+        ? chatsCache.filter(c => (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.lastMessage || '').toLowerCase().includes(q))
+        : chatsCache;
+    renderConversasLista(list);
+}
+
+function renderConversasLista(list) {
+    const container = document.getElementById('wppChatList');
+    if (!list || list.length === 0) {
+        container.innerHTML = '<div class="text-center text-muted small py-5 px-3">Nenhuma conversa sincronizada ainda.</div>';
+        return;
+    }
+    let html = '';
+    list.forEach(c => {
+        const isActive = c.id === activeChatJid ? 'active' : '';
+        const hasUnread = (c.unreadCount || 0) > 0;
+        const unreadBadge = hasUnread ? `<span class="badge bg-success rounded-pill flex-shrink-0" style="font-size:0.68rem;padding:2px 7px;">${c.unreadCount}</span>` : '';
+        const timeCls = hasUnread ? 'text-success fw-semibold' : 'text-muted';
+        html += `
+            <div class="wpp-chat-item ${isActive}" onclick="abrirConversaWpp('${escapeHtml(c.id)}')">
+                <div class="d-flex align-items-center gap-3">
+                    ${renderAvatarHtml(c.id, c.name || c.phone, '')}
+                    <div class="flex-grow-1 min-w-0">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <div class="fw-semibold text-truncate" style="max-width: 175px; font-size: 0.92rem;">${escapeHtml(c.name || c.phone)}</div>
+                            <small class="${timeCls} flex-shrink-0" style="font-size:0.72rem;">${formatarHoraLista(c.lastTimestamp)}</small>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <div class="small text-muted text-truncate" style="font-size:0.8rem;">${escapeHtml(c.lastMessage || c.phone)}</div>
+                            ${unreadBadge}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    container.innerHTML = html;
+}
+
+function abrirConversaWpp(jid) {
+    activeChatJid = jid;
+    activeChatObj = chatsCache.find(c => c.id === jid) || { id: jid, phone: jid.split('@')[0], name: jid.split('@')[0] };
+    lastRenderedSig = '';
+    filtrarConversas(document.getElementById('wppChatSearch')?.value || '');
+
+    document.getElementById('wppActiveHeader').innerHTML = `
+        <div class="d-flex align-items-center gap-3">
+            ${renderAvatarHtml(activeChatObj.id, activeChatObj.name || activeChatObj.phone, 'md')}
+            <div>
+                <div class="fw-bold" style="font-size: 0.98rem;">${escapeHtml(activeChatObj.name || activeChatObj.phone)}</div>
+                <div class="small text-muted" style="font-size: 0.78rem;"><i class="fa-solid fa-phone fa-xs me-1"></i>${escapeHtml(activeChatObj.phone)}</div>
+            </div>
+        </div>
+        <a href="https://api.whatsapp.com/send?phone=${encodeURIComponent(activeChatObj.phone || '')}" target="_blank" class="btn btn-xs btn-light" title="Abrir no WhatsApp Web">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir Web
+        </a>
+    `;
+    const replyForm = document.getElementById('wppReplyForm');
+    replyForm.classList.remove('d-none');
+    replyForm.classList.add('d-flex');
+    carregarMensagensChat(jid, false);
+}
+
+function abrirMediaModal(src) {
+    document.getElementById('mediaPreviewImg').src = src;
+    new bootstrap.Modal(document.getElementById('modalMediaPreview')).show();
+}
+
+function renderBubbleContent(m) {
+    const mediaUrl = '/whatsapp/api/media/' + encodeURIComponent(m.id);
+    let inner = '';
+    if (m.mediaType === 'image') {
+        inner += `<img src="${mediaUrl}" class="wpp-media-img" loading="lazy" onclick="abrirMediaModal('${mediaUrl}')" onerror="this.outerHTML='<div class=small><i class=fa-regular fa-image me-1></i>Imagem indisponível</div>'" alt="Imagem">`;
+    } else if (m.mediaType === 'sticker') {
+        inner += `<img src="${mediaUrl}" class="wpp-media-sticker" loading="lazy" alt="Figurinha">`;
+    } else if (m.mediaType === 'audio') {
+        inner += `<div class="wpp-audio-wrap"><audio controls preload="metadata" class="wpp-media-audio" src="${mediaUrl}"></audio></div>`;
+    } else if (m.mediaType === 'video') {
+        inner += `<video controls playsinline preload="metadata" class="wpp-media-video" src="${mediaUrl}"></video>`;
+    } else if (m.mediaType === 'document') {
+        const dlUrl = mediaUrl + '?download=1';
+        inner += `<div class="d-flex flex-column gap-1">
+            <div class="d-flex align-items-center gap-2 fw-semibold">
+                <i class="fa-solid fa-file-lines fs-5"></i>
+                <span>${escapeHtml(m.fileName || 'Documento')}</span>
+            </div>
+            <div class="d-flex gap-2 mt-1">
+                <a href="${mediaUrl}" target="_blank" class="btn btn-xs ${m.fromMe ? 'btn-light' : 'btn-outline-primary'}">Abrir</a>
+                <a href="${dlUrl}" download="${escapeHtml(m.fileName || 'arquivo')}" class="btn btn-xs ${m.fromMe ? 'btn-light' : 'btn-outline-secondary'}">Baixar</a>
+            </div>
+        </div>`;
+    }
+    if (m.text) {
+        inner += `<div class="wpp-msg-text">${escapeHtml(m.text)}</div>`;
+    }
+    return inner || '<span class="opacity-75 fst-italic">Mensagem</span>';
+}
+
+function carregarMensagensChat(jid, keepScroll) {
+    fetch('/whatsapp/api/messages/' + encodeURIComponent(jid))
+        .then(r => r.json())
+        .then(data => {
+            if (!data || !data.ok) return;
+            const box = document.getElementById('wppMessagesBox');
+            const msgs = data.messages || [];
+            const lastId = msgs.length ? msgs[msgs.length - 1].id : 'empty';
+            const sig = `${jid}|${msgs.length}|${lastId}`;
+
+            if (keepScroll && sig === lastRenderedSig) return;
+            lastRenderedSig = sig;
+
+            const prevHeight = box.scrollHeight;
+            const atBottom = (box.scrollTop + box.clientHeight) >= (prevHeight - 60);
+
+            if (msgs.length === 0) {
+                box.innerHTML = '<div class="text-center text-muted small my-auto py-4">Nenhuma mensagem sincronizada nesta conversa ainda.</div>';
+                return;
+            }
+
+            let html = '';
+            let lastDay = '';
+            msgs.forEach(m => {
+                const dayLabel = formatarDiaGrupo(m.timestamp);
+                if (dayLabel && dayLabel !== lastDay) {
+                    html += `<div class="wpp-date-divider">${dayLabel}</div>`;
+                    lastDay = dayLabel;
+                }
+                const cls = m.fromMe ? 'me' : 'other';
+                const checks = m.fromMe ? '<i class="fa-solid fa-check-double"></i>' : '';
+                html += `
+                    <div class="wpp-msg-row ${cls}">
+                        <div class="wpp-msg-bubble">
+                            ${renderBubbleContent(m)}
+                            <div class="wpp-msg-meta">
+                                <span>${formatarHoraMsg(m.timestamp)}</span>
+                                ${checks}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            box.innerHTML = html;
+            if (!keepScroll || atBottom) {
+                box.scrollTop = box.scrollHeight;
+            }
+        })
+        .catch(() => {});
+}
+
+function prepararAnexoArquivo(file) {
+    if (!file || !activeChatJid) return;
+    if (file.size > 30 * 1024 * 1024) {
+        alert('O arquivo deve ter no máximo 30 MB.');
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = function() {
+        pendingAttachment = {
+            name: file.name || 'arquivo',
+            size: file.size,
+            mimetype: file.type || 'application/octet-stream',
+            dataBase64: reader.result
+        };
+        const bar = document.getElementById('wppPendingMediaBar');
+        const thumb = document.getElementById('wppPendingThumb');
+        document.getElementById('wppPendingName').innerText = pendingAttachment.name;
+        document.getElementById('wppPendingSize').innerText = (file.size / 1024).toFixed(1) + ' KB';
+
+        if (pendingAttachment.mimetype.startsWith('image/')) {
+            thumb.innerHTML = `<img src="${reader.result}" style="width:42px;height:42px;object-fit:cover;border-radius:8px;">`;
+        } else if (pendingAttachment.mimetype.startsWith('video/')) {
+            thumb.innerHTML = '<div class="wpp-avatar sm"><i class="fa-solid fa-video"></i></div>';
+        } else if (pendingAttachment.mimetype.startsWith('audio/')) {
+            thumb.innerHTML = '<div class="wpp-avatar sm"><i class="fa-solid fa-music"></i></div>';
+        } else {
+            thumb.innerHTML = '<div class="wpp-avatar sm"><i class="fa-solid fa-file-lines"></i></div>';
+        }
+
+        bar.classList.remove('d-none');
+        bar.classList.add('d-flex');
+        const input = document.getElementById('wppReplyInput');
+        input.placeholder = 'Adicione uma legenda (opcional) e clique em Enviar...';
+        input.focus();
+    };
+    reader.readAsDataURL(file);
+}
+
+function limparAnexoPendente() {
+    pendingAttachment = null;
+    const bar = document.getElementById('wppPendingMediaBar');
+    bar.classList.add('d-none');
+    bar.classList.remove('d-flex');
+    document.getElementById('wppPendingThumb').innerHTML = '';
+    document.getElementById('wppReplyInput').placeholder = 'Digite uma mensagem, cole uma imagem (Ctrl+V) ou arraste um arquivo...';
+}
+
+function iniciarGravacaoAudio() {
+    if (!activeChatJid) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('Seu navegador não suporta gravação de áudio neste endereço.');
+        return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(stream => {
+            recordedChunks = [];
+            const mime = MediaRecorder.isTypeSupported('audio/ogg; codecs=opus')
+                ? 'audio/ogg; codecs=opus'
+                : (MediaRecorder.isTypeSupported('audio/webm; codecs=opus') ? 'audio/webm; codecs=opus' : '');
+            mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = ev => {
+                if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+            };
+            mediaRecorder.start();
+
+            recordSeconds = 0;
+            document.getElementById('wppRecordTimer').innerText = '00:00';
+            document.getElementById('wppRecordingBar').classList.remove('d-none');
+            document.getElementById('wppRecordingBar').classList.add('d-flex');
+            recordInterval = setInterval(() => {
+                recordSeconds++;
+                const mm = String(Math.floor(recordSeconds / 60)).padStart(2, '0');
+                const ss = String(recordSeconds % 60).padStart(2, '0');
+                document.getElementById('wppRecordTimer').innerText = `${mm}:${ss}`;
+            }, 1000);
+        })
+        .catch(() => {
+            alert('Permissão de microfone negada ou indisponível.');
+        });
+}
+
+function pararStreamGravacao() {
+    if (recordInterval) {
+        clearInterval(recordInterval);
+        recordInterval = null;
+    }
+    document.getElementById('wppRecordingBar').classList.add('d-none');
+    document.getElementById('wppRecordingBar').classList.remove('d-flex');
+    if (mediaRecorder && mediaRecorder.stream) {
+        mediaRecorder.stream.getTracks().forEach(t => t.stop());
+    }
+}
+
+function cancelarGravacaoAudio() {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.onstop = null;
+        mediaRecorder.stop();
+    }
+    pararStreamGravacao();
+    recordedChunks = [];
+}
+
+function enviarGravacaoAudio() {
+    if (!mediaRecorder || !activeChatJid) return;
+    mediaRecorder.onstop = function() {
+        const mime = mediaRecorder.mimeType || 'audio/ogg; codecs=opus';
+        const blob = new Blob(recordedChunks, { type: mime });
+        const reader = new FileReader();
+        reader.onload = function() {
+            fetch('/whatsapp/api/send-media', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    to: activeChatJid,
+                    mimetype: mime,
+                    fileName: 'audio.ogg',
+                    dataBase64: reader.result,
+                    caption: '',
+                    isVoiceNote: true
+                })
+            })
+            .then(r => r.json())
+            .then(res => {
+                if (res.ok) {
+                    lastRenderedSig = '';
+                    carregarMensagensChat(activeChatJid, false);
+                    carregarConversasWpp(false);
+                } else {
+                    alert('Erro ao enviar áudio: ' + (res.error || 'Verifique a conexão do WhatsApp.'));
+                }
+            });
+        };
+        reader.readAsDataURL(blob);
+    };
+    mediaRecorder.stop();
+    pararStreamGravacao();
+}
+
+function enviarRespostaChat(e) {
+    e.preventDefault();
+    if (!activeChatJid) return;
+    const input = document.getElementById('wppReplyInput');
+    const btn = document.getElementById('wppReplyBtn');
+    const text = input.value.trim();
+
+    if (pendingAttachment) {
+        btn.disabled = true;
+        fetch('/whatsapp/api/send-media', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                to: activeChatJid,
+                mimetype: pendingAttachment.mimetype,
+                fileName: pendingAttachment.name,
+                dataBase64: pendingAttachment.dataBase64,
+                caption: text
+            })
+        })
+        .then(r => r.json())
+        .then(res => {
+            btn.disabled = false;
+            if (res.ok) {
+                input.value = '';
+                limparAnexoPendente();
+                lastRenderedSig = '';
+                carregarMensagensChat(activeChatJid, false);
+                carregarConversasWpp(false);
+            } else {
+                alert('Erro ao enviar arquivo: ' + (res.error || 'Verifique se o WhatsApp está conectado.'));
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            alert('Falha de comunicação com o serviço WhatsApp.');
+        });
+        return;
+    }
+
+    if (!text) return;
+
+    btn.disabled = true;
+    fetch('/whatsapp/api/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: activeChatJid, message: text })
+    })
+    .then(r => r.json())
+    .then(res => {
+        btn.disabled = false;
+        if (res.ok) {
+            input.value = '';
+            lastRenderedSig = '';
+            carregarMensagensChat(activeChatJid, false);
+            carregarConversasWpp(false);
+        } else {
+            alert('Erro ao enviar: ' + (res.error || 'Verifique se o WhatsApp está conectado.'));
+        }
+    })
+    .catch(() => {
+        btn.disabled = false;
+        alert('Falha de comunicação com o serviço WhatsApp.');
+    });
+}
+
+document.getElementById('wppReplyInput').addEventListener('paste', function(e) {
+    const items = e.clipboardData && e.clipboardData.items;
+    if (!items) return;
+    for (const item of items) {
+        if (item.kind === 'file') {
+            const file = item.getAsFile();
+            if (file) {
+                e.preventDefault();
+                prepararAnexoArquivo(file);
+                break;
+            }
+        }
+    }
+});
+
+(function initChatFileDrop() {
+    const box = document.getElementById('wppMessagesBox');
+    if (!box) return;
+    box.addEventListener('dragover', function(e) {
+        if (activeChatJid && e.dataTransfer && e.dataTransfer.types && e.dataTransfer.types.includes('Files')) {
+            e.preventDefault();
+            box.style.outline = '2px dashed var(--accent-primary)';
+        }
+    });
+    box.addEventListener('dragleave', function() {
+        box.style.outline = 'none';
+    });
+    box.addEventListener('drop', function(e) {
+        box.style.outline = 'none';
+        if (activeChatJid && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            e.preventDefault();
+            prepararAnexoArquivo(e.dataTransfer.files[0]);
+        }
+    });
+})();
+
+let todosContatosModalCache = [];
+let googleState = { connected: false, has_credentials: false, email: '', redirect_uri: '' };
+
+function abrirModalNovaConversa() {
+    document.getElementById('novaConvSearch').value = '';
+    document.getElementById('novaConvManualPhone').value = '';
+    document.getElementById('novaConvList').innerHTML = '<div class="text-center text-muted small py-4"><span class="spinner-border spinner-border-sm me-1"></span> Carregando contatos...</div>';
+    new bootstrap.Modal(document.getElementById('modalNovaConversa')).show();
+
+    fetch('/whatsapp/api/todos-contatos')
+        .then(r => r.json())
+        .then(list => {
+            todosContatosModalCache = Array.isArray(list) ? list : [];
+            renderModalNovaConversa(todosContatosModalCache);
+        })
+        .catch(() => {
+            document.getElementById('novaConvList').innerHTML = '<div class="text-center text-danger small py-4">Erro ao carregar contatos.</div>';
+        });
+}
+
+function filtrarModalNovaConversa(term) {
+    const q = (term || '').toLowerCase().trim();
+    const list = q
+        ? todosContatosModalCache.filter(c => (c.name || '').toLowerCase().includes(q) || (c.phone || '').toLowerCase().includes(q))
+        : todosContatosModalCache;
+    renderModalNovaConversa(list);
+}
+
+function renderModalNovaConversa(list) {
+    const box = document.getElementById('novaConvList');
+    if (!list || list.length === 0) {
+        box.innerHTML = '<div class="text-center text-muted small py-4 px-3">Nenhum contato encontrado. Você pode digitar o número acima ou clicar no botão de adicionar contato.</div>';
+        return;
+    }
+    let html = '';
+    list.forEach(c => {
+        const badgeCls = c.source === 'Agenda' ? 'bg-success-subtle text-success' : 'bg-primary-subtle text-primary';
+        const target = c.id || c.phone;
+        html += `
+            <div class="wpp-chat-item d-flex align-items-center justify-content-between gap-2" onclick="iniciarOuAbrirConversa('${escapeHtml(target)}', '${escapeHtml(c.name || '').replace(/'/g, "\\'")}')">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    ${renderAvatarHtml(c.id || c.phone, c.name || c.phone, 'sm')}
+                    <div class="min-w-0">
+                        <div class="fw-semibold text-truncate" style="max-width: 240px; font-size: 0.88rem;">${escapeHtml(c.name || c.phone)}</div>
+                        <div class="text-muted" style="font-size: 0.76rem;">${escapeHtml(c.phone || '')}</div>
+                    </div>
+                </div>
+                <span class="badge ${badgeCls} rounded-pill" style="font-size: 0.68rem;">${escapeHtml(c.source || 'Contato')}</span>
+            </div>
+        `;
+    });
+    box.innerHTML = html;
+}
+
+function iniciarConversaNumeroManual() {
+    const val = document.getElementById('novaConvManualPhone').value.trim();
+    if (!val) return;
+    iniciarOuAbrirConversa(val, '');
+}
+
+function iniciarOuAbrirConversa(to, name) {
+    fetch('/whatsapp/api/start-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to: to, name: name })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (!res.ok || !res.chat) {
+            alert('Não foi possível abrir a conversa: ' + (res.error || 'Erro desconhecido'));
+            return;
+        }
+        const modalInst = bootstrap.Modal.getInstance(document.getElementById('modalNovaConversa'));
+        if (modalInst) modalInst.hide();
+
+        const idx = chatsCache.findIndex(c => c.id === res.chat.id);
+        if (idx === -1) {
+            chatsCache.unshift(res.chat);
+        } else {
+            chatsCache[idx] = { ...chatsCache[idx], ...res.chat };
+        }
+        document.getElementById('wppChatsCount').innerText = chatsCache.length;
+        abrirConversaWpp(res.chat.id);
+        carregarConversasWpp(false);
+    })
+    .catch(() => alert('Falha de comunicação ao abrir conversa.'));
+}
+
+function atualizarStatusGoogleUI() {
+    fetch('/google/status')
+        .then(r => r.json())
+        .then(st => {
+            googleState = st;
+            const title = document.getElementById('googleStatusTitle');
+            const desc = document.getElementById('googleStatusDesc');
+            const actions = document.getElementById('googleActionArea');
+            const redirEl = document.getElementById('googleRedirectUriText');
+            if (redirEl && st.redirect_uri) redirEl.innerText = st.redirect_uri;
+            if (st.client_id) document.getElementById('googleClientIdInput').value = st.client_id;
+
+            if (st.connected) {
+                title.innerHTML = '<span class="text-success"><i class="fa-solid fa-circle-check me-1"></i>Conta Google Vinculada</span>';
+                desc.innerHTML = `Sincronizando contatos com o celular pela conta <strong>${escapeHtml(st.email || 'Google')}</strong>.`;
+                actions.innerHTML = `
+                    <div class="d-flex gap-1">
+                        <button type="button" class="btn btn-xs btn-outline-primary" onclick="sincronizarGoogleAgora()" title="Importar contatos do Google agora">
+                            <i class="fa-solid fa-rotate"></i> Sincronizar
+                        </button>
+                        <button type="button" class="btn btn-xs btn-outline-danger" onclick="desvincularGoogle()" title="Desvincular Conta Google">
+                            <i class="fa-solid fa-link-slash"></i>
+                        </button>
+                    </div>
+                `;
+                document.getElementById('googleCredsBox').classList.add('d-none');
+            } else {
+                title.innerText = 'Sincronização com a Agenda do Celular';
+                desc.innerHTML = 'Para sincronizar com o celular, faça login com sua <strong>Conta Google</strong>. Novos contatos serão salvos direto no seu Google Contacts.';
+                actions.innerHTML = `
+                    <button type="button" class="btn btn-xs btn-primary" onclick="acaoBotaoGoogle()">
+                        <i class="fa-brands fa-google"></i> Entrar com Google
+                    </button>
+                `;
+            }
+        })
+        .catch(() => {});
+}
+
+function acaoBotaoGoogle() {
+    if (googleState.has_credentials) {
+        window.location.href = '/google/login';
+    } else {
+        document.getElementById('googleCredsBox').classList.toggle('d-none');
+    }
+}
+
+function salvarCredenciaisELogarGoogle() {
+    const cid = document.getElementById('googleClientIdInput').value.trim();
+    const csec = document.getElementById('googleClientSecretInput').value.trim();
+    const rawJson = document.getElementById('googleCredsJsonInput').value.trim();
+
+    fetch('/google/credentials', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: cid, client_secret: csec, credentials_json: rawJson })
+    })
+    .then(r => r.json())
+    .then(res => {
+        if (res.ok && res.login_url) {
+            window.location.href = res.login_url;
+        } else {
+            alert(res.error || 'Preencha o Client ID e Client Secret ou o JSON de credenciais.');
+        }
+    });
+}
+
+function sincronizarGoogleAgora() {
+    fetch('/google/sync', { method: 'POST' })
+        .then(r => r.json())
+        .then(res => {
+            if (res.ok) {
+                alert(`${res.imported} contatos da Conta Google sincronizados com o WhatsApp!`);
+                carregarConversasWpp(false);
+            } else {
+                alert('Erro ao sincronizar Google Contacts: ' + (res.error || ''));
+            }
+        });
+}
+
+function desvincularGoogle() {
+    if (!confirm('Desvincular sua Conta Google deste sistema?')) return;
+    fetch('/google/disconnect', { method: 'POST' })
+        .then(() => atualizarStatusGoogleUI());
+}
+
+function abrirModalNovoContato() {
+    document.getElementById('novoContatoNome').value = '';
+    document.getElementById('novoContatoTelefone').value = '';
+    document.getElementById('novoContatoEmail').value = '';
+    document.getElementById('novoContatoAlert').classList.add('d-none');
+    atualizarStatusGoogleUI();
+    new bootstrap.Modal(document.getElementById('modalNovoContatoWpp')).show();
+}
+
+function salvarNovoContatoWpp() {
+    const nome = document.getElementById('novoContatoNome').value.trim();
+    const telefone = document.getElementById('novoContatoTelefone').value.trim();
+    const email = document.getElementById('novoContatoEmail').value.trim();
+    const salvarCli = document.getElementById('novoContatoSalvarCliente').checked;
+    const alertBox = document.getElementById('novoContatoAlert');
+    const btn = document.getElementById('btnSalvarNovoContato');
+
+    if (!nome || !telefone) {
+        alertBox.className = 'alert alert-warning small py-2 mb-3';
+        alertBox.innerText = 'Informe o nome e o telefone com DDD.';
+        return;
+    }
+
+    btn.disabled = true;
+    fetch('/whatsapp/api/criar-contato', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome, telefone, email, salvar_cliente: salvarCli })
+    })
+    .then(r => r.json())
+    .then(res => {
+        btn.disabled = false;
+        if (!res.ok) {
+            alertBox.className = 'alert alert-danger small py-2 mb-3';
+            alertBox.innerText = res.error || 'Erro ao criar contato.';
+            return;
+        }
+        const modalInst = bootstrap.Modal.getInstance(document.getElementById('modalNovoContatoWpp'));
+        if (modalInst) modalInst.hide();
+        iniciarOuAbrirConversa(res.jid || telefone, nome);
+    })
+    .catch(() => {
+        btn.disabled = false;
+        alertBox.className = 'alert alert-danger small py-2 mb-3';
+        alertBox.innerText = 'Erro de comunicação ao salvar contato.';
+    });
+}
+
+checkWppStatus();
+carregarConversasWpp(false);
+wppStatusPoll = setInterval(() => {
+    checkWppStatus();
+    carregarConversasWpp(false);
+    if (activeChatJid) {
+        carregarMensagensChat(activeChatJid, true);
+    }
+}, 4000);
+
+document.getElementById('modalContatosWpp').addEventListener('show.bs.modal', carregarContatosWpp);
+</script>
+{% endblock %}

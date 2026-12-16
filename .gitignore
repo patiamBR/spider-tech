@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.pyc
+.firebase/
+firebase-debug.log
+legacy/whatsapp-service/session_auth/
+legacy/whatsapp-service/avatar_cache/
+legacy/whatsapp-service/media_cache/
+legacy/whatsapp-service/chats_cache.json
+legacy/whatsapp-service/*.log
+scripts/.senha-inicial*

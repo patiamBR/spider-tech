@@ -1,0 +1,167 @@
+import * as DB from '../db.js';
+import { esc, icon, norm, fmtPhone, digits, waLink, formModal, paginate, pager, empty, badge, money, fmtDate, toast } from '../ui.js';
+import { removerComDesfazer, statusBadge } from '../state.js';
+import { iniciais } from './common.js';
+import { abrirFormOS } from './os.js';
+
+const TIPOS = ['Cliente', 'Fornecedor', 'Cliente Bloqueado'];
+const UFS = ['', 'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+export const CAMPOS_CLIENTE = [
+  { name: 'nome', label: 'Nome completo', required: true, full: true },
+  { name: 'telefone', label: 'Telefone / WhatsApp', placeholder: '(67) 99999-9999' },
+  { name: 'tipo', label: 'Tipo', type: 'select', options: TIPOS },
+  { name: 'documento', label: 'CPF / CNPJ' },
+  { name: 'email', label: 'E-mail', type: 'email' },
+  { name: 'cep', label: 'CEP' },
+  { name: 'rua', label: 'Rua' },
+  { name: 'numero', label: 'Número' },
+  { name: 'bairro', label: 'Bairro' },
+  { name: 'cidade', label: 'Cidade' },
+  { name: 'uf', label: 'UF', type: 'select', options: UFS },
+  { name: 'observacoes', label: 'Observações', type: 'textarea', full: true },
+];
+
+function ligarCep(form) {
+  form.elements.cep?.addEventListener('blur', async () => {
+    const cep = digits(form.elements.cep.value);
+    if (cep.length !== 8) return;
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`).then((x) => x.json());
+      if (r.erro) return;
+      if (!form.elements.rua.value) form.elements.rua.value = r.logradouro || '';
+      if (!form.elements.bairro.value) form.elements.bairro.value = r.bairro || '';
+      form.elements.cidade.value = r.localidade || form.elements.cidade.value;
+      form.elements.uf.value = r.uf || form.elements.uf.value;
+    } catch { /* sem internet: ignora */ }
+  });
+}
+
+export async function abrirFormCliente(cli, onCreated) {
+  const m = formModal({
+    title: cli?.id ? 'Editar cliente' : 'Novo cliente',
+    size: 'lg',
+    fields: CAMPOS_CLIENTE,
+    data: cli || { tipo: 'Cliente', uf: 'MS', cidade: 'Campo Grande' },
+    async onSave(d) {
+      d.nomeBusca = norm(d.nome);
+      if (cli?.id) { await DB.upd('clientes', cli.id, d); toast('Cliente atualizado.'); }
+      else {
+        const codigo = await DB.nextNumber('clientes');
+        const id = String(codigo);
+        await DB.put('clientes', id, { ...d, codigo, criadoEm: DB.serverTimestamp() });
+        toast('Cliente cadastrado.');
+        onCreated?.({ id, codigo, ...d });
+      }
+    },
+  });
+  ligarCep(m.el.querySelector('form'));
+  return m;
+}
+
+let el, st = { q: '', tipo: 'Todos', page: 1 }, detalheId = null;
+
+function drawLista() {
+  const all = DB.all('clientes');
+  const q = norm(st.q.trim());
+  const qd = digits(st.q);
+  let list = all.filter((c) => (st.tipo === 'Todos' || (c.tipo || 'Cliente') === st.tipo) &&
+    (!q || norm(c.nome).includes(q) || norm(c.documento).includes(q) || norm(c.email).includes(q) || (qd.length >= 3 && digits(c.telefone).includes(qd))));
+  list.sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
+  const pg = paginate(list, st.page, 30);
+  st.page = pg.page;
+  const cnt = (t) => all.filter((c) => (c.tipo || 'Cliente') === t).length;
+  el.querySelector('#chips').innerHTML = ['Todos', ...TIPOS].map((t) => `<button class="chip ${st.tipo === t ? 'on' : ''}" data-tipo="${esc(t)}">${esc(t)}<span class="n">${t === 'Todos' ? all.length : cnt(t)}</span></button>`).join('');
+  el.querySelector('#lista').innerHTML = !DB.ready('clientes') ? empty('Carregando…', 'spinner') : pg.items.length ? `
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>Cliente</th><th>Telefone</th><th class="hide-md">Documento</th><th class="hide-md">Cidade</th><th></th></tr></thead><tbody>
+    ${pg.items.map((c) => `<tr class="click" data-id="${c.id}">
+      <td><div style="display:flex;gap:10px;align-items:center"><span class="avatar sm">${esc(iniciais(c.nome))}</span><div><div class="cell-main">${esc(c.nome)}</div><div class="cell-sub">#${c.codigo || c.id}${c.tipo && c.tipo !== 'Cliente' ? ' · ' + esc(c.tipo) : ''}</div></div></div></td>
+      <td class="nowrap mono">${esc(fmtPhone(c.telefone)) || '<span class="muted">—</span>'}</td>
+      <td class="hide-md">${esc(c.documento || '—')}</td>
+      <td class="hide-md">${esc([c.cidade, c.uf].filter(Boolean).join(' / ') || '—')}</td>
+      <td><div class="acts">
+        ${waLink(c.telefone) ? `<a class="icon-btn wa" href="${waLink(c.telefone)}" target="_blank" rel="noopener" title="WhatsApp" data-stop>${icon('comment')}</a>` : ''}
+        <button class="icon-btn" data-edit="${c.id}" title="Editar">${icon('pen')}</button>
+        <button class="icon-btn danger" data-del="${c.id}" title="Excluir">${icon('trash')}</button>
+      </div></td></tr>`).join('')}
+    </tbody></table></div>${pager(pg, 'clientes')}` : empty('Nenhum cliente encontrado.', 'user-slash');
+}
+
+function mountLista() {
+  el.innerHTML = `
+  <div class="page-head"><div><h1>Clientes</h1><p>Cadastro de clientes e fornecedores.</p></div>
+    <div class="actions"><button class="btn btn-primary" id="novo">${icon('user-plus')} Novo cliente</button></div></div>
+  <div class="card">
+    <div class="toolbar"><div class="search">${icon('magnifying-glass')}<input id="q" placeholder="Buscar por nome, telefone, CPF ou e-mail" value="${esc(st.q)}"></div><div class="chips" id="chips"></div></div>
+    <div id="lista"></div>
+  </div>`;
+  el.querySelector('#novo').onclick = () => abrirFormCliente();
+  el.querySelector('#q').oninput = (e) => { st.q = e.target.value; st.page = 1; drawLista(); };
+  el.querySelector('#chips').onclick = (e) => { const b = e.target.closest('[data-tipo]'); if (b) { st.tipo = b.dataset.tipo; st.page = 1; drawLista(); } };
+  el.querySelector('#lista').onclick = (e) => {
+    if (e.target.closest('[data-stop]')) return;
+    const pgb = e.target.closest('[data-page]');
+    if (pgb) { st.page = Number(pgb.dataset.page); drawLista(); el.scrollIntoView(); return; }
+    const ed = e.target.closest('[data-edit]');
+    if (ed) return abrirFormCliente(DB.get('clientes', ed.dataset.edit));
+    const dl = e.target.closest('[data-del]');
+    if (dl) return excluir(DB.get('clientes', dl.dataset.del));
+    const tr = e.target.closest('tr[data-id]');
+    if (tr) location.hash = `#/clientes/${tr.dataset.id}`;
+  };
+  drawLista();
+}
+
+async function excluir(c) {
+  if (!c) return;
+  const temOs = DB.all('os').some((o) => o.clienteId === c.id);
+  if (temOs) { toast('Este cliente tem ordens de serviço e não pode ser excluído.', 'err'); return; }
+  await removerComDesfazer('clientes', c, 'Cliente');
+  if (detalheId) location.hash = '#/clientes';
+}
+
+function drawDetalhe() {
+  const c = DB.get('clientes', detalheId);
+  if (!c) { el.innerHTML = DB.ready('clientes') ? empty('Cliente não encontrado.', 'user-slash') : empty('Carregando…', 'spinner'); return; }
+  const oss = DB.all('os').filter((o) => o.clienteId === c.id).sort((a, b) => b.numero - a.numero);
+  const vendas = DB.all('vendas').filter((v) => v.clienteId === c.id).sort((a, b) => b.numero - a.numero);
+  const gasto = oss.filter((o) => o.faturado).reduce((s, o) => s + (o.total || 0), 0) + vendas.reduce((s, v) => s + (v.total || 0), 0);
+  const end = [c.rua && `${c.rua}${c.numero ? ', ' + c.numero : ''}`, c.bairro, [c.cidade, c.uf].filter(Boolean).join(' / '), c.cep].filter(Boolean).join(' — ');
+  const wa = waLink(c.telefone);
+  el.innerHTML = `
+  <div class="page-head">
+    <div style="display:flex;gap:14px;align-items:center"><a href="#/clientes" class="icon-btn">${icon('arrow-left')}</a><span class="avatar" style="width:48px;height:48px;font-size:16px">${esc(iniciais(c.nome))}</span>
+      <div><h1>${esc(c.nome)}</h1><p>Cliente #${c.codigo || c.id} ${c.tipo && c.tipo !== 'Cliente' ? '· ' + badge(c.tipo, c.tipo === 'Fornecedor' ? 'info' : 'err') : ''}</p></div></div>
+    <div class="actions">
+      ${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">${icon('comment')} WhatsApp</a>` : ''}
+      <button class="btn" id="edit">${icon('pen')} Editar</button>
+      <button class="btn btn-primary" id="nova">${icon('plus')} Nova OS</button>
+    </div>
+  </div>
+  <div class="grid g-3">
+    <div class="card"><div class="card-head"><h3>${icon('id-card')} Dados</h3></div><div class="card-body">
+      <dl class="dl"><dt>Telefone</dt><dd class="mono">${esc(fmtPhone(c.telefone) || '—')}</dd><dt>CPF/CNPJ</dt><dd>${esc(c.documento || '—')}</dd>
+      <dt>E-mail</dt><dd>${esc(c.email || '—')}</dd><dt>Endereço</dt><dd>${esc(end || '—')}</dd><dt>Observações</dt><dd>${esc(c.observacoes || '—')}</dd></dl>
+    </div></div>
+    <div class="card span-2">
+      <div class="grid g-3" style="padding:16px;gap:12px">
+        <div class="stat card"><div class="ic t-brand">${icon('screwdriver-wrench')}</div><div><small>Ordens de serviço</small><strong>${oss.length}</strong></div></div>
+        <div class="stat card"><div class="ic t-info">${icon('receipt')}</div><div><small>Compras</small><strong>${vendas.length}</strong></div></div>
+        <div class="stat card"><div class="ic t-ok">${icon('sack-dollar')}</div><div><small>Total gasto</small><strong class="mono">${money(gasto)}</strong></div></div>
+      </div>
+      <div class="card-head" style="border-top:1px solid var(--line)"><h3>${icon('clock-rotate-left')} Histórico</h3></div>
+      ${oss.length || vendas.length ? `<div class="table-wrap"><table class="tbl"><tbody>
+        ${oss.map((o) => `<tr class="click" data-href="#/os/${o.id}"><td><span class="badge b-gray mono">OS #${o.numero}</span></td><td><div class="cell-main">${esc(o.equipamento)}</div><div class="cell-sub">${fmtDate(o.data_inicial)}</div></td><td>${statusBadge(o.status)}</td><td class="right mono">${money(o.total)}</td></tr>`).join('')}
+        ${vendas.map((v) => `<tr class="click" data-href="#/vendas"><td><span class="badge b-info mono">Venda #${v.numero}</span></td><td><div class="cell-main">${(v.itens || []).length} item(ns)</div><div class="cell-sub">${fmtDate(v.data)}</div></td><td>${esc(v.forma_pagamento)}</td><td class="right mono">${money(v.total)}</td></tr>`).join('')}
+      </tbody></table></div>` : empty('Sem atendimentos registrados ainda.', 'folder-open')}
+    </div>
+  </div>`;
+  el.querySelector('#edit').onclick = () => abrirFormCliente(c);
+  el.querySelector('#nova').onclick = () => abrirFormOS(null, c);
+  el.querySelectorAll('[data-href]').forEach((tr) => (tr.onclick = () => (location.hash = tr.dataset.href)));
+}
+
+export default {
+  title: 'Clientes',
+  mount(e, params) { el = e; detalheId = params[0] || null; detalheId ? drawDetalhe() : mountLista(); },
+  refresh(name) { if (!['clientes', 'os', 'vendas'].includes(name)) return; detalheId ? drawDetalhe() : drawLista(); },
+};

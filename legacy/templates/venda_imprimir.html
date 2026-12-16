@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Comprovante de Venda #{{ venda.id }} — {{ empresa.nome_fantasia or 'Spider Tech' }}</title>
+    <style>
+        body { font-family: 'Courier New', monospace; font-size: 13px; width: 300px; margin: 0 auto; padding: 15px; color: #000; background: #fff; }
+        .text-center { text-align: center; }
+        .text-end { text-align: right; }
+        .line { border-bottom: 1px dashed #000; margin: 8px 0; }
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 2px 0; }
+        @media print {
+            .no-print { display: none; }
+            body { width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print text-center" style="margin-bottom: 15px;">
+        <button onclick="window.print()">Imprimir</button>
+        <button onclick="window.close()">Fechar</button>
+    </div>
+
+    <div class="text-center">
+        <strong>{{ empresa.nome_fantasia or 'Spider Tech' }}</strong><br>
+        {{ empresa.razao_social or 'Spider Tech Manutenção & Informática' }}<br>
+        CNPJ: {{ empresa.cnpj or '00.000.000/0001-00' }}<br>
+        Whats: {{ empresa.telefone or '(67) 3333-0000' }}<br>
+        {{ empresa.endereco or 'Rua Principal, 100' }} - {{ empresa.cidade or 'Campo Grande' }}/{{ empresa.uf or 'MS' }}
+    </div>
+
+    <div class="line"></div>
+
+    <div class="text-center">
+        <strong>COMPROVANTE DE VENDA NÃO FISCAL</strong><br>
+        VENDA Nº: <strong>{{ venda.id }}</strong><br>
+        Data: {{ venda.data_venda }}
+    </div>
+
+    <div class="line"></div>
+
+    <div>Cliente: {{ venda.cliente_nome or 'Consumidor Balcão' }}</div>
+    <div>Operador: {{ venda.vendedor_nome or 'Caixa' }}</div>
+
+    <div class="line"></div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="text-align: left;">Item</th>
+                <th style="text-align: center;">Qtd</th>
+                <th style="text-align: right;">Unit.</th>
+                <th style="text-align: right;">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in itens %}
+            <tr>
+                <td colspan="4" style="font-weight: bold; padding-top: 4px;">{{ item.produto_nome }}</td>
+            </tr>
+            <tr>
+                <td><code>{{ item.codigo_barras or '-' }}</code></td>
+                <td style="text-align: center;">{{ item.quantidade }}</td>
+                <td style="text-align: right;">{{ '%.2f'|format(item.preco_unitario) }}</td>
+                <td style="text-align: right;">{{ '%.2f'|format(item.subtotal) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="line"></div>
+
+    <table>
+        <tr>
+            <td>Subtotal:</td>
+            <td class="text-end">R$ {{ '%.2f'|format(venda.valor_produtos) }}</td>
+        </tr>
+        {% if venda.desconto > 0 %}
+        <tr>
+            <td>Desconto:</td>
+            <td class="text-end">- R$ {{ '%.2f'|format(venda.desconto) }}</td>
+        </tr>
+        {% endif %}
+        <tr style="font-size: 15px; font-weight: bold;">
+            <td>TOTAL PAGO:</td>
+            <td class="text-end">R$ {{ '%.2f'|format(venda.valor_total) }}</td>
+        </tr>
+        <tr>
+            <td>Forma Pagamento:</td>
+            <td class="text-end"><strong>{{ venda.forma_pagamento }}</strong></td>
+        </tr>
+    </table>
+
+    <div class="line"></div>
+
+    <div class="text-center" style="font-size: 11px;">
+        Obrigado pela preferência!<br>
+        Volte sempre!
+    </div>
+</body>
+</html>
