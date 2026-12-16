@@ -1,10 +1,10 @@
 import * as DB from '../db.js';
 import { esc, icon, norm, money, num, fmtDate, today, modal, toast, empty, paginate, pager, waLink, fmtPhone, confirmar, formFields, go } from '../ui.js';
-import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, tecnicos, taxaAnalise, PRE_APROVACAO } from '../state.js';
+import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, tecnicos, taxaAnalise, PRE_APROVACAO, garantiaOS } from '../state.js';
 import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 import { abrirFormCliente } from './clientes.js';
 import { imprimirOS, enviarPDFOS } from './imprimir.js';
-import { tokenDoCliente, linkPortal } from '../portal-sync.js';
+import { tokenDoCliente, linkPortal, publicarAgora } from '../portal-sync.js';
 import { comprimir, ETAPAS_FOTO, abrirFoto } from '../fotos.js';
 
 const EQUIPAMENTOS = ['Notebook', 'Computador Desktop', 'Smartphone', 'Tablet', 'Impressora', 'Monitor', 'Console', 'Outro'];
@@ -95,13 +95,14 @@ let el, st = { q: '', status: 'Abertas', page: 1 }, detalheId = null, aba = 'det
 function drawLista() {
   const all = DB.all('os');
   const q = norm(st.q.trim());
-  const filtro = (o) => st.status === 'Todas' ? true : st.status === 'Abertas' ? OS_ABERTAS(o) : o.status === st.status;
+  const casa = (o, f) => f === 'Todas' ? true : f === 'Abertas' ? OS_ABERTAS(o) : f === 'Em garantia' ? !!garantiaOS(o)?.ativa : o.status === f;
+  const filtro = (o) => casa(o, st.status);
   let list = all.filter((o) => filtro(o) && (!q || String(o.numero) === q.replace('#', '') || norm(`${o.clienteNome} ${o.equipamento} ${o.marcaModelo} ${o.serial} ${o.defeito}`).includes(q)));
   list.sort((a, b) => (b.numero || 0) - (a.numero || 0));
   const pg = paginate(list, st.page, 25);
   st.page = pg.page;
-  const chips = ['Abertas', ...OS_STATUS.map(([s]) => s), 'Todas'];
-  const count = (s) => all.filter((o) => (s === 'Todas' ? true : s === 'Abertas' ? OS_ABERTAS(o) : o.status === s)).length;
+  const chips = ['Abertas', ...OS_STATUS.map(([s]) => s), 'Em garantia', 'Todas'];
+  const count = (s) => all.filter((o) => casa(o, s)).length;
   el.querySelector('#chips').innerHTML = chips.map((s) => `<button class="chip ${st.status === s ? 'on' : ''}" data-st="${esc(s)}">${esc(s)}<span class="n">${count(s)}</span></button>`).join('');
   el.querySelector('#lista').innerHTML = pg.items.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>OS</th><th>Cliente / equipamento</th><th class="hide-md">Técnico</th><th class="hide-md">Entrega</th><th>Status</th><th class="right">Total</th></tr></thead><tbody>
     ${pg.items.map((o) => {
@@ -110,7 +111,7 @@ function drawLista() {
       <td><div class="cell-main">${esc(o.clienteNome)}</div><div class="cell-sub">${esc(o.equipamento)}${o.marcaModelo ? ' · ' + esc(o.marcaModelo) : ''}</div></td>
       <td class="hide-md">${esc(o.tecnicoNome || '—')}</td>
       <td class="hide-md nowrap ${atrasada ? '' : ''}">${atrasada ? `<span class="badge b-err">${fmtDate(o.data_final)}</span>` : fmtDate(o.data_final)}</td>
-      <td>${statusBadge(o.status)}${o.prioridade === 'Emergência' || o.prioridade === 'Alta' ? ' ' + `<span class="badge b-err">${esc(o.prioridade)}</span>` : ''}</td>
+      <td>${statusBadge(o.status)}${garantiaOS(o)?.ativa ? ` <span class="badge b-ok" title="Em garantia até ${fmtDate(garantiaOS(o).ate)}">${icon('shield-halved')}</span>` : ''}${o.prioridade === 'Emergência' || o.prioridade === 'Alta' ? ' ' + `<span class="badge b-err">${esc(o.prioridade)}</span>` : ''}</td>
       <td class="right mono">${money(o.total)}</td></tr>`;
     }).join('')}</tbody></table></div>${pager(pg, 'ordens')}` : empty(all.length ? 'Nenhuma OS neste filtro.' : 'Nenhuma ordem de serviço ainda. Clique em “Nova OS” para começar.', 'clipboard-list');
 }
@@ -118,7 +119,7 @@ function drawLista() {
 function mountLista() {
   el.innerHTML = `<div class="page-head"><div><h1>Ordens de serviço</h1><p>Acompanhe cada equipamento da entrada à entrega.</p></div>
     <div class="actions"><button class="btn btn-primary" id="nova">${icon('plus')} Nova OS</button></div></div>
-    <div class="card"><div class="toolbar"><div class="search">${icon('magnifying-glass')}<input id="q" placeholder="Nº da OS, cliente, equipamento, série…" value="${esc(st.q)}"></div></div>
+    <div class="card"><div class="toolbar"><div class="search">${icon('magnifying-glass')}<input id="q" placeholder="Nº da OS, cliente, equipamento, série/IMEI…" value="${esc(st.q)}"></div></div>
     <div class="toolbar" style="padding-top:0;border-bottom:1px solid var(--line)"><div class="chips" id="chips"></div></div><div id="lista"></div></div>`;
   el.querySelector('#nova').onclick = () => abrirFormOS();
   el.querySelector('#q').oninput = (e) => { st.q = e.target.value; st.page = 1; drawLista(); };
@@ -167,18 +168,22 @@ function abrirAddItem(o, tipo) {
 async function mudarStatus(o, status) {
   const hist = [...(o.historico || []), { em: new Date().toISOString(), por: state.user.nome, txt: `Status: ${o.status} → ${status}` }];
   const extra = {};
-  if (['Finalizado', 'Entregue'].includes(status) && !o.data_conclusao) extra.data_conclusao = today();
+  if (['Finalizado', 'Entregue', 'Orçamento recusado'].includes(status) && !o.data_conclusao) extra.data_conclusao = today();
   await DB.upd('os', o.id, { status, historico: hist, ...extra });
+  publicarAgora().catch(() => {});
   toast(`Status alterado para “${status}”.`);
-  if (['Finalizado', 'Entregue'].includes(status) && !o.faturado && totaisOS(o).total > 0) faturar({ ...o, status });
+  const recusada = o.status === 'Orçamento recusado' || status === 'Orçamento recusado';
+  if (status === 'Entregue' && recusada && !o.faturado && taxaAnalise() > 0) faturar({ ...o, status }, { taxa: true });
+  else if (['Finalizado', 'Entregue'].includes(status) && !recusada && !o.faturado && totaisOS(o).total > 0) faturar({ ...o, status });
   if (status === 'Entregue') agradecerEntrega({ ...o, status });
 }
 
-function faturar(o) {
-  const t = totaisOS(o);
+function faturar(o, { taxa = false } = {}) {
+  // taxa: orçamento recusado — cobra só a taxa de análise, sem baixar estoque
+  const t = taxa ? { total: taxaAnalise() } : totaisOS(o);
   const m = modal({
-    title: `Faturar OS #${o.numero}`,
-    body: `<p>Lança <strong>${money(t.total)}</strong> como receita no financeiro e dá baixa no estoque dos produtos usados.</p>
+    title: taxa ? `Taxa de análise — OS #${o.numero}` : `Faturar OS #${o.numero}`,
+    body: `<p>Lança <strong>${money(t.total)}</strong> como receita no financeiro${taxa ? ' (orçamento não aprovado)' : ' e dá baixa no estoque dos produtos usados'}.</p>
       <div class="form-grid"><label class="field"><span>Forma de pagamento</span><select id="fp">${FORMAS_PGTO.map((f) => `<option>${f}</option>`).join('')}</select></label>
       <label class="field"><span>Situação</span><select id="fs"><option value="Pago">Recebido agora</option><option value="Pendente">A receber</option></select></label>
       <label class="field"><span>Data</span><input id="fd" type="date" value="${today()}"></label></div>`,
@@ -188,12 +193,12 @@ function faturar(o) {
     const forma = m.el.querySelector('#fp').value, status = m.el.querySelector('#fs').value, data = m.el.querySelector('#fd').value || today();
     const b = DB.batch();
     b.set(DB.doc(DB.collection(DB.db, 'financeiro')), {
-      tipo: 'Receita', descricao: `OS #${o.numero} — ${o.equipamento} (${o.clienteNome})`, categoria: 'Ordem de Serviço', valor: t.total,
+      tipo: 'Receita', descricao: `${taxa ? 'Taxa de análise — ' : ''}OS #${o.numero} — ${o.equipamento} (${o.clienteNome})`, categoria: 'Ordem de Serviço', valor: t.total,
       data_vencimento: data, data_pagamento: status === 'Pago' ? data : '', status, forma_pagamento: forma, clienteId: o.clienteId, osId: o.id,
       criadoEm: DB.serverTimestamp(),
     });
-    for (const it of o.itens || []) if (it.tipo === 'produto' && it.refId && DB.get('produtos', it.refId)) b.update(DB.doc(DB.db, 'produtos', it.refId), { estoque: DB.increment(-it.qtd) });
-    b.update(DB.doc(DB.db, 'os', o.id), { faturado: true, forma_pagamento: forma, historico: [...(o.historico || []), { em: new Date().toISOString(), por: state.user.nome, txt: `Faturada: ${money(t.total)} (${forma})` }] });
+    if (!taxa) for (const it of o.itens || []) if (it.tipo === 'produto' && it.refId && DB.get('produtos', it.refId)) b.update(DB.doc(DB.db, 'produtos', it.refId), { estoque: DB.increment(-it.qtd) });
+    b.update(DB.doc(DB.db, 'os', o.id), { faturado: true, forma_pagamento: forma, historico: [...(o.historico || []), { em: new Date().toISOString(), por: state.user.nome, txt: `${taxa ? 'Taxa de análise cobrada' : 'Faturada'}: ${money(t.total)} (${forma})` }] });
     await b.commit();
     toast('OS faturada e lançada no financeiro.');
     m.close();
@@ -241,7 +246,7 @@ function drawDetalhe() {
   </div>
   <div class="grid g-3">
     <div class="card span-2">
-      <div class="tabs">${[['detalhes', 'Detalhes'], ['itens', `Produtos e serviços (${itens.length})`], ['fotos', `Fotos (${(o.fotos || []).length})`], ['laudo', 'Laudo técnico'], ['historico', 'Histórico']].map(([k, l]) => `<button class="tab ${aba === k ? 'on' : ''}" data-aba="${k}">${l}</button>`).join('')}</div>
+      <div class="tabs">${[['detalhes', 'Detalhes'], ['itens', `Produtos e serviços (${itens.length})`], ['fotos', `Fotos e assinaturas (${(o.fotos || []).length})`], ['laudo', 'Laudo técnico'], ['historico', 'Histórico']].map(([k, l]) => `<button class="tab ${aba === k ? 'on' : ''}" data-aba="${k}">${l}</button>`).join('')}</div>
       <div id="abaBody"></div>
     </div>
     <div class="grid" style="align-content:start">
@@ -282,7 +287,7 @@ function drawDetalhe() {
   };
   el.querySelector('#del').onclick = async () => {
     if (!(await confirmar(`Excluir a OS #${o.numero}? ${o.faturado ? 'O lançamento no financeiro continuará existindo.' : ''}`))) return;
-    await Promise.all((o.fotos || []).map((f) => DB.apagarFoto(f.id).catch(() => {})));
+    await Promise.all([...(o.fotos || []).map((f) => f.id), ...Object.values(o.assinaturas || {})].map((id) => DB.apagarFoto(id).catch(() => {})));
     await DB.del('os', o.id);
     toast(`OS #${o.numero} excluída.`);
     go('/os');
@@ -299,7 +304,7 @@ function drawAba(o, t) {
       <dt>Defeito relatado</dt><dd style="white-space:pre-wrap">${esc(o.defeito || '—')}</dd>
       <dt>Prioridade</dt><dd>${esc(o.prioridade || 'Normal')}</dd><dt>Técnico</dt><dd>${esc(o.tecnicoNome || '—')}</dd>
       <dt>Entrada</dt><dd>${fmtDate(o.data_inicial)}</dd><dt>Previsão</dt><dd>${fmtDate(o.data_final)}</dd>
-      <dt>Garantia</dt><dd>${o.garantia_dias || 0} dias</dd><dt>Observações</dt><dd style="white-space:pre-wrap">${esc(o.observacoes || '—')}</dd></dl></div>`;
+      <dt>Garantia</dt><dd>${o.garantia_dias || 0} dias${(() => { const g = garantiaOS(o); return g ? ` — ${g.ativa ? `<span class="badge b-ok">em garantia até ${fmtDate(g.ate)}</span>` : `<span class="badge b-gray">venceu em ${fmtDate(g.ate)}</span>`}` : ' <span class="muted">(conta a partir da conclusão)</span>'; })()}</dd><dt>Observações</dt><dd style="white-space:pre-wrap">${esc(o.observacoes || '—')}</dd></dl></div>`;
   } else if (aba === 'itens') {
     body.innerHTML = `<div class="toolbar"><button class="btn btn-sm" id="addP">${icon('box')} Adicionar produto</button><button class="btn btn-sm" id="addS">${icon('wrench')} Adicionar serviço</button></div>
       ${itens.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>Item</th><th class="right">Qtd</th><th class="right">Unitário</th><th class="right">Subtotal</th><th></th></tr></thead><tbody>
@@ -361,8 +366,10 @@ function drawFotos(o, body) {
     return `<section class="foto-etapa"><div class="foto-etapa-head"><div><strong>${nome}</strong> <span class="muted">· ${lista.length}</span><div class="cell-sub">${desc}</div></div>
       <label class="btn btn-sm"><input type="file" accept="image/*" multiple hidden data-etapa="${k}">${icon('camera')} Adicionar</label></div>
       <div class="foto-grid">${lista.map((f) => `<figure class="foto" data-id="${f.id}"><img alt="" data-foto="${f.id}"><button class="foto-del" data-del="${f.id}" title="Excluir foto">${icon('xmark')}</button></figure>`).join('') || `<div class="foto-vazia">${icon('image')}<span>Sem fotos</span></div>`}</div></section>`;
-  }).join('')}</div>`;
-  body.querySelectorAll('img[data-foto]').forEach(async (img) => { const u = await DB.lerFoto(img.dataset.foto).catch(() => null); if (u) img.src = u; else img.closest('.foto').classList.add('erro'); });
+  }).join('')}
+    <section class="foto-etapa"><div class="foto-etapa-head"><div><strong>Assinaturas do cliente</strong><div class="cell-sub">Na entrada (concorda com a OS) e na retirada (recebeu o equipamento). Saem no PDF e na impressão.</div></div></div>
+      <div class="ass-grid">${[['entrada', 'Na entrada'], ['saida', 'Na retirada']].map(([k, n]) => `<div class="ass-box">${o.assinaturas?.[k] ? `<img alt="Assinatura ${n.toLowerCase()}" data-foto="${o.assinaturas[k]}">` : `<span class="muted">${icon('signature')} Sem assinatura</span>`}<div class="ass-pe"><small>${n}</small><button class="btn btn-sm" data-assinar="${k}">${icon('pen')} ${o.assinaturas?.[k] ? 'Refazer' : 'Colher'}</button></div></div>`).join('')}</div></section></div>`;
+  body.querySelectorAll('img[data-foto]').forEach(async (img) => { const u = await DB.lerFoto(img.dataset.foto).catch(() => null); if (u) img.src = u; else img.closest('.foto')?.classList.add('erro'); });
   body.querySelectorAll('input[type=file]').forEach((inp) => inp.addEventListener('change', async () => {
     const files = [...inp.files].filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
@@ -386,6 +393,8 @@ function drawFotos(o, body) {
     }
   }));
   body.onclick = async (e) => {
+    const as = e.target.closest('[data-assinar]');
+    if (as) { colherAssinatura(o, as.dataset.assinar); return; }
     const del = e.target.closest('[data-del]');
     if (del) {
       e.stopPropagation();
@@ -398,6 +407,37 @@ function drawFotos(o, body) {
     }
     const img = e.target.closest('img[data-foto]');
     if (img?.src) { const f = (o.fotos || []).find((x) => x.id === img.dataset.foto); abrirFoto(img.src, `${ETAPAS_FOTO.find(([k]) => k === f?.etapa)?.[1] || ''} · OS #${o.numero}`); }
+  };
+}
+
+// ---------- Assinatura do cliente (dedo ou caneta na tela) ----------
+export function colherAssinatura(o, etapa) {
+  const m = modal({
+    title: `Assinatura ${etapa === 'entrada' ? 'na entrada' : 'na retirada'} — OS #${o.numero}`,
+    body: `<p class="muted" style="margin-top:0">${esc(o.clienteNome || 'Cliente')}, assine no quadro abaixo.</p><canvas class="ass-canvas" width="900" height="300"></canvas>`,
+    foot: `<button class="btn" data-limpar>${icon('eraser')} Limpar</button><button class="btn btn-primary" data-ok disabled>${icon('check')} Salvar assinatura</button>`,
+  });
+  const cv = m.el.querySelector('canvas'), g = cv.getContext('2d'), ok = m.el.querySelector('[data-ok]');
+  g.lineWidth = 4; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#111';
+  let des = false, usou = false;
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * (cv.width / r.width), (e.clientY - r.top) * (cv.height / r.height)]; };
+  cv.addEventListener('pointerdown', (e) => { des = true; cv.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...pt(e)); });
+  cv.addEventListener('pointermove', (e) => { if (!des) return; g.lineTo(...pt(e)); g.stroke(); usou = true; ok.disabled = false; });
+  const fim = () => { des = false; };
+  cv.addEventListener('pointerup', fim); cv.addEventListener('pointercancel', fim);
+  m.el.querySelector('[data-limpar]').onclick = () => { g.clearRect(0, 0, cv.width, cv.height); usou = false; ok.disabled = true; };
+  ok.onclick = async () => {
+    if (!usou) return;
+    ok.disabled = true;
+    try {
+      const img = cv.toDataURL('image/png');
+      const id = await DB.salvarFoto(o.id, `assinatura-${etapa}`, img, state.user.nome);
+      const atual = DB.get('os', o.id) || o;
+      const antiga = atual.assinaturas?.[etapa];
+      await DB.upd('os', o.id, { assinaturas: { ...(atual.assinaturas || {}), [etapa]: id }, historico: [...(atual.historico || []), { em: new Date().toISOString(), por: state.user.nome, txt: `Assinatura do cliente (${etapa === 'entrada' ? 'entrada' : 'retirada'})` }] });
+      if (antiga) DB.apagarFoto(antiga).catch(() => {});
+      toast('Assinatura salva.'); m.close();
+    } catch (e) { console.error(e); toast('Não foi possível salvar a assinatura.', 'err'); ok.disabled = false; }
   };
 }
 

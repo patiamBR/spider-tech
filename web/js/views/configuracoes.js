@@ -99,7 +99,7 @@ export default {
         <div class="grid" style="align-content:start">
           <div class="card"><div class="card-head"><h3>${icon('users-gear')} Usuários</h3>${isAdmin() ? `<button class="btn btn-sm" id="novoU">${icon('plus')} Novo</button>` : ''}</div><div id="usuarios"></div></div>
           <div class="card"><div class="card-head"><h3>${icon('database')} Backup</h3></div><div class="card-body">
-            <p class="muted" style="margin-top:0">Baixa todos os dados (clientes, OS, vendas, financeiro…) em um arquivo JSON.</p>
+            <p class="muted" style="margin-top:0">Uma cópia completa (com fotos) é feita sozinha todo dia de madrugada e guardada por 30 dias fora do Firebase. Aqui você baixa na hora os dados (clientes, OS, vendas, financeiro…) em um arquivo JSON.</p>
             <button class="btn btn-block" id="backup">${icon('download')} Baixar backup</button></div></div>
           <div class="card"><div class="card-head"><h3>${icon('user-shield')} Minha conta</h3></div><div class="card-body"><button class="btn btn-block" id="conta">${icon('key')} Trocar minha senha</button></div></div>
         </div>
@@ -117,7 +117,7 @@ export default {
       const dados = Object.fromEntries(DB.COLS.map((c) => [c, DB.all(c)]));
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify({ geradoEm: new Date().toISOString(), ...dados }, null, 1)], { type: 'application/json' }));
-      a.download = `spidertech-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `patrickfernando-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
     };
     drawUsuarios();

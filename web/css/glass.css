@@ -291,3 +291,12 @@ input:focus, select:focus, textarea:focus { background: var(--glass-strong); bor
 
 .c-link-area { justify-self: center; font-size: 13.5px; color: var(--muted); font-weight: 500; padding: 6px 12px; border-radius: 99px; background: var(--surface-2); }
 .c-link-area:hover { color: var(--text); }
+
+/* Assinaturas do cliente */
+.ass-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+.ass-box { border: 1px dashed var(--line); border-radius: 14px; padding: 12px; min-height: 120px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; background: #fff; }
+.ass-box img { max-height: 80px; object-fit: contain; }
+.ass-box > .muted { margin: auto; color: #6b7280; }
+.ass-pe { display: flex; justify-content: space-between; align-items: center; color: #374151; }
+.ass-canvas { width: 100%; aspect-ratio: 3 / 1; background: #fff; border: 1px solid var(--line); border-radius: 12px; touch-action: none; display: block; }
+@media (max-width: 600px) { .ass-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -1,9 +1,9 @@
 // Área do Cliente: cadastro/login do cliente e painel com as OS e compras dele.
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { initializeApp } from '/vendor/firebase/firebase-app.js';
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, updateProfile,
-} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getFirestore, doc, onSnapshot, setDoc, updateDoc, getDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+} from '/vendor/firebase/firebase-auth.js';
+import { getFirestore, doc, onSnapshot, setDoc, updateDoc, getDoc, serverTimestamp } from '/vendor/firebase/firebase-firestore.js';
 import { firebaseConfig } from './config.js';
 import { esc, toast } from './ui.js';
 import { render, carregarFotos, setMain } from './cliente.js';
@@ -92,7 +92,7 @@ function painel(user, conta) {
   pararPortal = onSnapshot(doc(db, 'portal', conta.token), (s) => {
     if (!s.exists()) { alvo.innerHTML = '<div class="card p-empty"><i class="fa-solid fa-link-slash"></i><p>Não encontramos seus serviços. Fale com a loja.</p></div>'; return; }
     const abertos = [...alvo.querySelectorAll('.p-os.open .p-os-tit small')].map((x) => x.textContent);
-    render(s.data());
+    render({ ...s.data(), __token: conta.token });
     if (abertos.length) alvo.querySelectorAll('.p-os').forEach((c) => c.classList.toggle('open', abertos.includes(c.querySelector('.p-os-tit small').textContent)));
     carregarFotos(ler);
   }, () => { alvo.innerHTML = '<div class="card p-empty"><p>Não foi possível carregar. Verifique sua internet.</p></div>'; });

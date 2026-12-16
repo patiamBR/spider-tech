@@ -31,7 +31,7 @@ function resumo(clienteId) {
   const oss = DB.all('os').filter((o) => o.clienteId === clienteId && o.status !== 'Cancelado').sort((a, b) => (b.numero || 0) - (a.numero || 0));
   return {
     cliente: (c.nome || '').split(' ')[0],
-    contato: { nome: c.nome || '', telefone: c.telefone || '', email: c.email || '' }, // para preencher o cadastro da conta
+    contato: { nome: c.nome || '' }, // só o nome, para preencher o cadastro (telefone e e-mail não ficam no link)
     empresa: { nome: e.nome_fantasia || 'Patrick Fernando Tecnologia', whatsapp: e.whatsapp || '', telefone: e.telefone || '', endereco: [e.endereco, e.cidade && `${e.cidade}/${e.uf || ''}`].filter(Boolean).join(' — '), garantia: e.termo_garantia || '', taxa: e.taxa_analise == null || e.taxa_analise === '' ? 50 : Number(e.taxa_analise) || 0 },
     compras: DB.all('vendas').filter((v) => v.clienteId === clienteId).sort((a, b) => (b.numero || 0) - (a.numero || 0)).slice(0, 30)
       .map((v) => ({ numero: v.numero, data: v.data || '', forma: v.forma_pagamento || '', total: v.total || 0, itens: (v.itens || []).map((i) => ({ nome: i.nome, qtd: i.qtd })) })),
@@ -39,6 +39,7 @@ function resumo(clienteId) {
       numero: o.numero, status: o.status, equipamento: o.equipamento || '', modelo: o.marcaModelo || '', defeito: o.defeito || '', laudo: o.laudo || '',
       entrada: o.data_inicial || '', previsao: o.data_final || '', conclusao: o.data_conclusao || '', garantia_dias: o.garantia_dias || 0,
       fotos: (o.fotos || []).map((f) => ({ id: f.id, etapa: f.etapa })),
+      assinaturas: o.assinaturas || {},
       itens: (o.itens || []).map((i) => ({ nome: i.nome, qtd: i.qtd, preco: i.preco })), desconto: o.desconto || 0, total: o.total || 0,
       etapas: (o.historico || []).filter((h) => /^Status|^OS aberta/.test(h.txt)).map((h) => ({ em: h.em, txt: h.txt.replace(/^Status: .* → /, '').replace(/^OS aberta \((.*)\)$/, '$1') })),
     })),
@@ -56,9 +57,15 @@ export function iniciarSyncPortal() {
   DB.onChange((name) => {
     if (!['os', 'clientes', 'config', 'vendas'].includes(name)) return;
     clearTimeout(timer);
-    timer = setTimeout(sincronizar, 1500);
+    timer = setTimeout(sincronizar, 300);
   });
+  // Ao fechar ou esconder a aba, publica na hora (a gravação fica guardada no aparelho e segue mesmo offline)
+  const agora = () => { clearTimeout(timer); sincronizar(); };
+  addEventListener('pagehide', agora);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') agora(); });
 }
+// Publica já, sem esperar (usado logo após salvar uma OS)
+export const publicarAgora = () => { clearTimeout(timer); return sincronizar(); };
 async function sincronizar() {
   if (!DB.ready('os') || !DB.ready('clientes')) return;
   const ids = new Set([...DB.all('os'), ...DB.all('vendas')].map((o) => o.clienteId).filter(Boolean));

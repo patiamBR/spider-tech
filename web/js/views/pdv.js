@@ -48,25 +48,39 @@ async function finalizar() {
   try {
     const sub = carrinho.reduce((s, i) => s + i.qtd * i.preco, 0);
     const total = Math.max(0, sub - desconto);
-    const numero = await DB.nextNumber('vendas');
+    // Confere o estoque no servidor e grava tudo numa transação: duas vendas ao mesmo tempo não vendem o que acabou
     const vref = DB.doc(DB.collection(DB.db, 'vendas'));
-    const venda = {
+    const cref = DB.doc(DB.db, 'config', 'contadores');
+    let numero, venda;
+    const montar = () => ({
       numero, clienteId: cliente?.id || null, clienteNome: cliente?.nome || 'Consumidor final', usuario: state.user.nome,
       forma_pagamento: forma, itens: carrinho.map(({ id, nome, qtd, preco }) => ({ refId: id, nome, qtd, preco })),
-      subtotal: sub, desconto, total, data: today(), criadoEm: DB.serverTimestamp(),
-    };
-    const b = DB.batch();
-    b.set(vref, venda);
-    for (const i of carrinho) b.update(DB.doc(DB.db, 'produtos', i.id), { estoque: DB.increment(-i.qtd) });
-    b.set(DB.doc(DB.collection(DB.db, 'financeiro')), {
-      tipo: 'Receita', descricao: `Venda PDV #${numero}${cliente ? ' — ' + cliente.nome : ''}`, categoria: 'Vendas', valor: total,
-      data_vencimento: today(), data_pagamento: today(), status: 'Pago', forma_pagamento: forma, clienteId: cliente?.id || null, vendaId: vref.id, criadoEm: DB.serverTimestamp(),
+      subtotal: sub, desconto, total, data: today(), criadoEm: DB.serverTimestamp(), atualizadoEm: DB.serverTimestamp(),
     });
-    await b.commit();
+    await DB.tx(async (t) => {
+      const refs = carrinho.map((i) => DB.doc(DB.db, 'produtos', i.id));
+      const cont = await t.get(cref);
+      const snaps = await Promise.all(refs.map((r) => t.get(r)));
+      numero = ((cont.exists() && cont.data().vendas) || 0) + 1;
+      venda = montar();
+      t.set(cref, { vendas: numero }, { merge: true });
+      snaps.forEach((s, k) => {
+        const i = carrinho[k];
+        const tem = s.exists() ? Number(s.data().estoque) || 0 : 0;
+        if (tem < i.qtd) throw Object.assign(new Error(`Estoque insuficiente de “${i.nome}”: restam ${tem}.`), { estoque: true });
+      });
+      t.set(vref, venda);
+      refs.forEach((r, k) => t.update(r, { estoque: DB.increment(-carrinho[k].qtd), atualizadoEm: DB.serverTimestamp() }));
+      t.set(DB.doc(DB.collection(DB.db, 'financeiro')), {
+        tipo: 'Receita', descricao: `Venda PDV #${numero}${cliente ? ' — ' + cliente.nome : ''}`, categoria: 'Vendas', valor: total,
+        data_vencimento: today(), data_pagamento: today(), status: 'Pago', forma_pagamento: forma, clienteId: cliente?.id || null, vendaId: vref.id,
+        criadoEm: DB.serverTimestamp(), atualizadoEm: DB.serverTimestamp(),
+      });
+    });
     toast(`Venda #${numero} finalizada — ${money(total)}.`, 'ok', { label: 'Imprimir', run: () => imprimirVenda({ ...venda }) });
     carrinho = []; desconto = 0; cliente = null;
     drawCarrinho(); drawProdutos();
-  } catch (e) { console.error(e); toast('Não foi possível finalizar a venda.', 'err'); btn.disabled = false; }
+  } catch (e) { console.error(e); toast(e.estoque ? e.message : 'Não foi possível finalizar a venda.', 'err'); btn.disabled = false; }
 }
 
 export default {

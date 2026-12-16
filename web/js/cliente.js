@@ -1,10 +1,10 @@
 // Página pública do cliente: lê portal/{token} (cópia resumida publicada pela loja).
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getFirestore, doc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeApp } from '/vendor/firebase/firebase-app.js';
+import { getFirestore, doc, onSnapshot } from '/vendor/firebase/firebase-firestore.js';
 import { firebaseConfig } from './config.js';
 import { esc, money, fmtDate, waLink, fmtPhone } from './ui.js';
 import { ETAPAS_FOTO, abrirFoto } from './fotos.js';
-import { getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getDoc, setDoc, serverTimestamp } from '/vendor/firebase/firebase-firestore.js';
 
 const ETAPAS = [
   ['Recebido', 'inbox'],
@@ -14,7 +14,7 @@ const ETAPAS = [
   ['Pronto', 'circle-check'],
   ['Entregue', 'hand-holding-heart'],
 ];
-const PASSO = { 'Orçamento': 1, 'Aguardando Análise': 1, 'Aguardando Aprovação': 2, 'Aguardando Peças': 3, 'Em Andamento': 3, 'Finalizado': 4, 'Entregue': 5 };
+const PASSO = { 'Orçamento recusado': 4, 'Orçamento': 1, 'Aguardando Análise': 1, 'Aguardando Aprovação': 2, 'Aguardando Peças': 3, 'Em Andamento': 3, 'Finalizado': 4, 'Entregue': 5 };
 const FRASE = {
   'Aguardando Análise': 'Recebemos seu equipamento e ele está na fila para análise técnica.',
   'Orçamento': 'Estamos preparando o orçamento do seu serviço.',
@@ -22,6 +22,7 @@ const FRASE = {
   'Aguardando Peças': 'Serviço aprovado. Estamos aguardando a chegada das peças.',
   'Em Andamento': 'Nosso técnico está trabalhando no seu equipamento.',
   'Finalizado': 'Tudo pronto! Seu equipamento já pode ser retirado.',
+  'Orçamento recusado': 'Você não aprovou o orçamento. O equipamento já pode ser retirado.',
   'Entregue': 'Equipamento entregue. Obrigado pela confiança!',
 };
 
@@ -40,7 +41,7 @@ function cardOS(o, emp, aberta) {
   const itens = o.itens || [];
   const garantiaAte = o.conclusao && o.garantia_dias ? addDias(o.conclusao, o.garantia_dias) : '';
   const naGarantia = garantiaAte && garantiaAte >= new Date().toISOString().slice(0, 10);
-  const aprovar = o.status === 'Aguardando Aprovação' && waLink(emp.whatsapp || emp.telefone, `Olá! Aprovo o orçamento da OS #${o.numero} (${o.equipamento}) no valor de ${money(o.total)}.`);
+  const decidir = o.status === 'Aguardando Aprovação' && (o.itens || []).length > 0 && tokenAtual;
   const duvida = waLink(emp.whatsapp || emp.telefone, `Olá! Tenho uma dúvida sobre a OS #${o.numero} (${o.equipamento}).`);
   return `<article class="card p-os ${aberta ? 'open' : ''}">
     <button class="p-os-head" aria-expanded="${aberta}">
@@ -63,15 +64,20 @@ function cardOS(o, emp, aberta) {
         ${o.desconto ? `<div class="muted"><span>Desconto</span><span class="mono">− ${money(o.desconto)}</span></div>` : ''}
         <div class="p-total"><span>Total</span><span class="mono">${money(o.total)}</span></div></div></div>` : ''}
       ${(o.etapas || []).length ? `<div class="p-sec"><h4>Histórico</h4><ul class="p-hist">${o.etapas.slice().reverse().map((h) => `<li><strong>${esc(h.txt)}</strong><small>${new Date(h.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></li>`).join('')}</ul></div>` : ''}
+      ${decidir ? `<div class="p-decisao" data-decisao="${o.numero}" data-total="${esc(money(o.total))}">
+        <p>O que você decide sobre este orçamento de <strong>${money(o.total)}</strong>?</p>
+        <div class="p-acts"><button class="btn btn-primary" data-acao="aprovar"><i class="fa-solid fa-check"></i> Aprovar orçamento</button><button class="btn" data-acao="recusar"><i class="fa-solid fa-xmark"></i> Não aprovar</button></div>
+      </div>` : ''}
       <div class="p-acts">
-        ${aprovar ? `<a class="btn btn-primary" href="${esc(aprovar)}" target="_blank" rel="noopener"><i class="fa-solid fa-check"></i> Aprovar orçamento</a>` : ''}
         ${duvida ? `<a class="btn" href="${esc(duvida)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Tirar dúvida</a>` : ''}
       </div>
     </div>
   </article>`;
 }
 
+let tokenAtual = '';
 export function render(d) {
+  tokenAtual = d.__token || token;
   const emp = d.empresa || {};
   if (document.getElementById('pEmpresa')) document.getElementById('pEmpresa').textContent = emp.nome || 'Patrick Fernando Tecnologia';
   if (!window.__modoConta) document.title = `Acompanhe seu serviço — ${emp.nome || 'Patrick Fernando Tecnologia'}`;
@@ -89,6 +95,7 @@ export function render(d) {
     ${!oss.length ? `<div class="card p-empty"><i class="fa-solid fa-clipboard-check"></i><p>Assim que você deixar um equipamento conosco, ele aparece aqui.</p></div>` : ''}
     ${(d.compras || []).length ? `<h3 class="p-grupo">Suas compras</h3><div class="card p-compras">${d.compras.map((v) => `<div class="p-compra"><div><strong>Pedido #${v.numero}</strong><small>${fmtDate(v.data)} · ${esc(v.forma || '')}</small><span>${(v.itens || []).map((i) => `${i.qtd}× ${esc(i.nome)}`).join(', ')}</span></div><b class="mono">${money(v.total)}</b></div>`).join('')}</div>` : ''}
     ${!window.__modoConta && token ? `<a class="card p-conta" href="/minha-conta?t=${encodeURIComponent(token)}"><i class="fa-solid fa-user-plus"></i><div><strong>Crie sua conta</strong><span>Acompanhe todos os seus serviços e compras em um só lugar, com login e senha.</span></div><i class="fa-solid fa-chevron-right"></i></a>` : ''}`;
+  verRespostas();
   const foot = document.getElementById('pFoot');
   if (foot) foot.innerHTML = `<strong>${esc(emp.nome || '')}</strong>${emp.endereco ? `<br>${esc(emp.endereco)}` : ''}${emp.telefone ? `<br>${esc(fmtPhone(emp.telefone))}` : ''}${emp.garantia ? `<details><summary>Termo de garantia</summary><p>${esc(emp.garantia)}</p></details>` : ''}`;
 }
@@ -102,7 +109,36 @@ export function carregarFotos(ler) {
     if (u) img.src = u; else img.closest('.foto').classList.add('erro');
   });
 }
+// Resposta ao orçamento: grava respostas/{token}_{os}; a equipe recebe o aviso e o status muda sozinho.
+const fs = () => getFirestore();
+function mostrarResposta(box, r) {
+  const quando = r.em?.toDate ? r.em.toDate().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'agora';
+  box.innerHTML = `<div class="p-info ${r.acao === 'aprovar' ? 'ok' : ''}"><i class="fa-solid fa-${r.acao === 'aprovar' ? 'circle-check' : 'circle-xmark'}"></i><span>Você ${r.acao === 'aprovar' ? '<strong>aprovou</strong>' : '<strong>não aprovou</strong>'} este orçamento (${quando}). A loja já foi avisada.</span></div>`;
+}
+function verRespostas() {
+  main.querySelectorAll('[data-decisao]').forEach(async (box) => {
+    try { const r = await getDoc(doc(fs(), 'respostas', `${tokenAtual}_${box.dataset.decisao}`)); if (r.exists()) mostrarResposta(box, r.data()); } catch {}
+  });
+}
+async function responder(btn) {
+  const box = btn.closest('[data-decisao]');
+  const acao = btn.dataset.acao;
+  const n = Number(box.dataset.decisao);
+  const txt = acao === 'aprovar' ? `Confirmar a aprovação do orçamento de ${box.dataset.total}? O serviço será iniciado.` : 'Confirmar que você não aprova o orçamento? O equipamento ficará disponível para retirada e a taxa de análise será cobrada.';
+  if (!confirm(txt)) return;
+  box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try {
+    await setDoc(doc(fs(), 'respostas', `${tokenAtual}_${n}`), { token: tokenAtual, os: n, acao, em: serverTimestamp() });
+    mostrarResposta(box, { acao });
+  } catch (e) {
+    const r = await getDoc(doc(fs(), 'respostas', `${tokenAtual}_${n}`)).catch(() => null);
+    if (r?.exists()) mostrarResposta(box, r.data());
+    else { alert('Não foi possível enviar. Verifique a internet e tente de novo.'); box.querySelectorAll('button').forEach((b) => { b.disabled = false; }); }
+  }
+}
 function ligarCliques() { if (!main || main.__lig) return; main.__lig = 1; main.addEventListener('click', (e) => {
+  const ac = e.target.closest('[data-acao]');
+  if (ac) { responder(ac); return; }
   const im = e.target.closest('img[data-foto]');
   if (im?.src) { abrirFoto(im.src, im.dataset.leg); return; }
   const h = e.target.closest('.p-os-head');

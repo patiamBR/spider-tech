@@ -10,10 +10,19 @@ export const OS_STATUS = [
   ['Aguardando Peças', 'warn'],
   ['Em Andamento', 'info'],
   ['Finalizado', 'ok'],
+  ['Orçamento recusado', 'err'],
   ['Entregue', 'ok'],
   ['Cancelado', 'err'],
 ];
-export const OS_ABERTAS = (o) => !['Finalizado', 'Entregue', 'Cancelado'].includes(o.status);
+export const OS_ABERTAS = (o) => !['Finalizado', 'Entregue', 'Cancelado', 'Orçamento recusado'].includes(o.status);
+// Garantia: vence N dias depois da conclusão. Devolve { ate: 'AAAA-MM-DD', ativa: bool } ou null
+export function garantiaOS(o) {
+  const ini = o.data_conclusao || (o.status === 'Entregue' ? o.data_final : '');
+  if (!ini || !o.garantia_dias || o.status === 'Orçamento recusado') return null;
+  const d = new Date(ini + 'T12:00:00'); d.setDate(d.getDate() + Number(o.garantia_dias));
+  const ate = d.toISOString().slice(0, 10);
+  return { ate, ativa: ate >= new Date().toISOString().slice(0, 10) };
+}
 export const statusBadge = (s) => badge(s || '—', (OS_STATUS.find(([n]) => n === s) || [0, 'gray'])[1]);
 export const PRIORIDADES = ['Baixa', 'Normal', 'Alta', 'Emergência'];
 export const FORMAS_PGTO = ['Dinheiro', 'Pix', 'Cartão de Débito', 'Cartão de Crédito', 'Boleto', 'Transferência'];

@@ -1,6 +1,6 @@
 import * as DB from './db.js';
 import { $, $$, esc, toast, norm, icon, modal, money, fmtPhone, go } from './ui.js';
-import { state } from './state.js';
+import { state, OS_ABERTAS } from './state.js';
 import dashboard from './views/dashboard.js';
 import clientes from './views/clientes.js';
 import os from './views/os.js';
@@ -13,6 +13,7 @@ import relatorios from './views/relatorios.js';
 import configuracoes, { abrirMinhaConta } from './views/configuracoes.js';
 import { abrirFormOS } from './views/os.js';
 import { iniciarSyncPortal } from './portal-sync.js';
+import { iniciarRespostas } from './respostas.js';
 
 const ROUTES = {
   painel: dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, atendimento, relatorios, configuracoes,
@@ -22,7 +23,7 @@ const NAV = [
   ['Visão geral'],
   ['painel', 'gauge-high', 'Painel'],
   ['Operação'],
-  ['os', 'screwdriver-wrench', 'Ordens de serviço', () => DB.all('os').filter((o) => !['Finalizado', 'Entregue', 'Cancelado'].includes(o.status)).length],
+  ['os', 'screwdriver-wrench', 'Ordens de serviço', () => DB.all('os').filter(OS_ABERTAS).length],
   ['atendimento', 'comments', 'Atendimento'],
   ['clientes', 'users', 'Clientes'],
   ['Comercial'],
@@ -186,6 +187,21 @@ function setupShell() {
 }
 
 let started = false;
+
+// Soma as leituras do servidor do dia em config/uso (um campo por dia), a cada 5 minutos
+function iniciarUso() {
+  let enviado = 0;
+  const enviar = () => {
+    const n = DB.uso.leituras - enviado;
+    if (n <= 0) return;
+    enviado += n;
+    const dia = 'd' + new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Campo_Grande' }).replaceAll('-', '');
+    DB.put('config', 'uso', { [dia]: DB.increment(n) }).catch(() => { enviado -= n; });
+  };
+  setInterval(enviar, 5 * 60 * 1000);
+  setTimeout(enviar, 60 * 1000);
+  addEventListener('pagehide', enviar);
+}
 async function enter(user) {
   let perfil = await DB.read('usuarios', user.uid).catch(() => null);
   if (!perfil && (await DB.read('contasClientes', user.uid).catch(() => null))) { location.href = '/minha-conta'; return; }
@@ -204,6 +220,13 @@ async function enter(user) {
     started = true;
     DB.startSync((name, e) => { console.error(name, e); if (e.code === 'permission-denied') toast('Sem permissão para acessar os dados.', 'err'); });
     iniciarSyncPortal();
+    iniciarUso();
+    iniciarRespostas();
+    // Documentos antigos sem carimbo de data: o administrador carimba uma vez (leitura por diferença)
+    if (perfil.admin) setTimeout(async () => {
+      if (!DB.DELTA.every((c) => DB.ready(c)) || !DB.DELTA.some((c) => DB.all(c).some((d) => !d.atualizadoEm))) return;
+      try { const n = await DB.migrarCarimbos(); if (n) console.info('carimbados', n); } catch (e) { console.error('migração', e); }
+    }, 8000);
   }
   // Depois do login, volta para onde a pessoa queria ir (ou o painel)
   if (/^\/(login)?\/?$/.test(location.pathname)) {

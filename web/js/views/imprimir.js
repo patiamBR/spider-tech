@@ -4,6 +4,8 @@ import * as DB from '../db.js';
 import { esc, money, fmtDate, fmtPhone, waLink, modal, toast, icon } from '../ui.js';
 import { state, taxaAnalise, PRE_APROVACAO } from '../state.js';
 import { totaisOS } from './os.js';
+import { tokenDoCliente, linkPortal } from '../portal-sync.js';
+import { qrPNG } from '../qr.js';
 
 const CSS = `
 *{box-sizing:border-box}html,body{margin:0;background:#fff}
@@ -25,6 +27,8 @@ td{padding:7px 8px;border-bottom:1px solid #eceef1}td.r,th.r{text-align:right;wh
 .aviso{border:1.5px solid #f0b429;background:#fff8e6;border-radius:10px;padding:9px 12px;margin-top:14px}
 .leg{color:#5b616b;font-size:10px;white-space:pre-wrap}
 .sign{display:flex;gap:40px;margin-top:46px}.sign div{flex:1;border-top:1px solid #1d2129;text-align:center;padding-top:5px;font-size:10.5px}
+.qr{display:flex;gap:12px;align-items:center;margin-top:16px;padding:10px 12px;border:1px solid #e3e5e9;border-radius:10px}.qr img{width:84px;height:84px}.qr b{display:block;font-size:12px}.qr span{color:#5b616b;font-size:10.5px;word-break:break-all}
+.sign img{height:54px;display:block;margin:0 auto -4px;object-fit:contain}
 .foot{margin-top:18px;text-align:center;color:#8a909a;font-size:9.5px}
 @page{size:A4;margin:10mm}
 `;
@@ -34,14 +38,23 @@ const logo = () => `${location.origin}/img/spider-logo-512.png`;
 function cabecalho(tag, titulo, sub) {
   const e = state.empresa || {};
   const nome = e.nome_fantasia || 'Patrick Fernando Tecnologia';
+  const cnpj = /^[0.\/-]*0001-00$|^0+$/.test(e.cnpj || '') ? '' : e.cnpj; // ignora o CNPJ de exemplo
   return `<div class="top"><div class="emp"><img src="${logo()}" alt=""><div><h1>${esc(nome)}</h1>
-    ${e.razao_social || e.cnpj ? `<div>${esc(e.razao_social || '')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}</div>` : ''}
+    ${e.razao_social || cnpj ? `<div>${esc(e.razao_social || '')}${cnpj ? ' · CNPJ ' + esc(cnpj) : ''}</div>` : ''}
     <div>${esc([e.endereco, e.cidade && `${e.cidade}/${e.uf || ''}`].filter(Boolean).join(' — '))}</div>
     <div>${esc([e.telefone && fmtPhone(e.telefone), e.whatsapp && 'WhatsApp ' + fmtPhone(e.whatsapp), e.email].filter(Boolean).join(' · '))}</div></div></div>
     <div class="num"><span class="tag">${esc(tag)}</span><h2>${esc(titulo)}</h2><div>${esc(sub)}</div></div></div>`;
 }
 
-function docOS(o) {
+// Extras da OS: QR Code do acompanhamento e imagens das assinaturas
+async function extrasOS(o) {
+  const x = { qr: '', link: '', ass: {} };
+  try { const t = await tokenDoCliente(o.clienteId); if (t) { x.link = linkPortal(t); x.qr = qrPNG(x.link); } } catch {}
+  for (const [k, id] of Object.entries(o.assinaturas || {})) x.ass[k] = await DB.lerFoto(id).catch(() => '');
+  return x;
+}
+
+function docOS(o, x = {}) {
   const c = DB.get('clientes', o.clienteId) || {};
   const t = totaisOS(o);
   const e = state.empresa || {};
@@ -63,7 +76,8 @@ function docOS(o) {
       </tbody></table><div class="tot"><div><span>Subtotal</span><span>${money(t.produtos + t.servicos)}</span></div>${o.desconto ? `<div><span>Desconto</span><span>− ${money(o.desconto)}</span></div>` : ''}<div class="g"><span>Total</span><span>${money(t.total)}</span></div></div>` : ''}
     ${orc && taxa > 0 ? `<div class="aviso"><b>Taxa de análise:</b> a análise técnica e o orçamento têm custo de <b>${money(taxa)}</b>, cobrado somente se o cliente não aprovar a execução do serviço.</div>` : ''}
     <h3>Garantia — ${o.garantia_dias || 0} dias</h3><div class="leg">${esc(e.termo_garantia || '')}</div>
-    <div class="sign"><div>${esc(o.clienteNome)}</div><div>${esc(e.nome_fantasia || 'Patrick Fernando Tecnologia')}</div></div>
+    ${x.qr ? `<div class="qr"><img src="${x.qr}" alt=""><div><b>Acompanhe pelo celular</b><span>Aponte a câmera para o código ou acesse ${esc(x.link)}</span></div></div>` : ''}
+    <div class="sign">${x.ass?.entrada ? `<div><img src="${x.ass.entrada}" alt="">${esc(o.clienteNome)} — na entrada</div>` : ''}${x.ass?.saida ? `<div><img src="${x.ass.saida}" alt="">${esc(o.clienteNome)} — na retirada</div>` : ''}${!x.ass?.entrada && !x.ass?.saida ? `<div>${esc(o.clienteNome)}</div>` : ''}<div>${esc(e.nome_fantasia || 'Patrick Fernando Tecnologia')}</div></div>
     <div class="foot">Documento gerado em ${new Date().toLocaleString('pt-BR')}</div></div>`;
 }
 
@@ -106,7 +120,7 @@ let libPDF;
 function carregarPDF() {
   libPDF ||= new Promise((ok, err) => {
     const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+    s.src = '/vendor/html2pdf.bundle.min.js';
     s.onload = () => ok(window.html2pdf); s.onerror = () => { libPDF = null; err(new Error('Sem conexão para gerar o PDF.')); };
     document.head.appendChild(s);
   });
@@ -129,7 +143,7 @@ export async function gerarPDF(corpo) {
 
 const nomeArquivo = (o) => `${PRE_APROVACAO.includes(o.status) ? 'Orcamento' : 'OS'}-${o.numero}-${String(o.clienteNome || '').split(' ')[0].normalize('NFD').replace(/[^\w]/g, '')}.pdf`;
 
-export const imprimirOS = (o) => imprimir(docOS(o), `OS #${o.numero}`);
+export const imprimirOS = async (o) => imprimir(docOS(o, await extrasOS(o)), `OS #${o.numero}`);
 export const imprimirVenda = (v) => imprimir(docVenda(v), `Venda #${v.numero}`);
 
 function baixar(blob, nome) {
@@ -148,7 +162,7 @@ export async function enviarPDFOS(o, botao) {
   const texto = `Olá, ${String(o.clienteNome || '').split(' ')[0]}! Segue em PDF ${orc ? 'o orçamento' : 'a ordem de serviço'} da OS #${o.numero} (${o.equipamento}).`;
   if (botao) { botao.disabled = true; botao.dataset.txt = botao.innerHTML; botao.innerHTML = `${icon('spinner fa-spin')} Gerando PDF…`; }
   try {
-    const blob = await gerarPDF(docOS(o));
+    const blob = await gerarPDF(docOS(o, await extrasOS(o)));
     const file = new File([blob], nome, { type: 'application/pdf' });
     const m = modal({
       title: `${orc ? 'Orçamento' : 'OS'} #${o.numero} em PDF`,

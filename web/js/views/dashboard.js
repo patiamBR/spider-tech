@@ -1,5 +1,6 @@
 import * as DB from '../db.js';
-import { esc, money, icon, empty, fmtDate } from '../ui.js';
+import { esc, money, icon, empty, fmtDate, waLink } from '../ui.js';
+import { linkPortal } from '../portal-sync.js';
 import { OS_STATUS, OS_ABERTAS, statusBadge, state } from '../state.js';
 import { abrirFormOS } from './os.js';
 
@@ -22,6 +23,19 @@ function draw() {
   const hora = new Date().getHours();
   const saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
   const nome = (state.user?.nome || '').split(' ')[0];
+  // Equipamentos prontos esperando retirada, do mais antigo para o mais novo
+  const dias = (d) => d ? Math.floor((Date.now() - new Date(d + 'T12:00:00')) / 864e5) : 0;
+  const prontos = os.filter((o) => o.status === 'Finalizado' || o.status === 'Orçamento recusado').map((o) => ({ o, d: dias(o.data_conclusao) })).sort((a, b) => b.d - a.d);
+  const lembrete = (o) => {
+    const c = DB.get('clientes', o.clienteId) || {};
+    const t = `Olá, ${(o.clienteNome || '').split(' ')[0]}! Seu ${o.equipamento || 'equipamento'} (OS #${o.numero}) está pronto e aguardando retirada desde ${fmtDate(o.data_conclusao)}.${c.portalToken ? `\nAcompanhe: ${linkPortal(c.portalToken)}` : ''}\n${state.empresa?.nome_fantasia || 'Patrick Fernando Tecnologia'}`;
+    return waLink(c.telefone || o.clienteTelefone, t);
+  };
+  // Uso do banco de dados hoje (plano gratuito: 50 mil leituras por dia)
+  const uso = DB.get('config', 'uso') || {};
+  const hoje = 'd' + new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Campo_Grande' }).replaceAll('-', '');
+  const lidas = (uso[hoje] || 0) + DB.uso.leituras;
+  const pct = Math.min(100, Math.round((lidas / 50000) * 100));
 
   el.innerHTML = `
   <div class="page-head">
@@ -52,6 +66,14 @@ function draw() {
       </div>
     </div>
   </div>
+  ${prontos.length ? `<div class="card" style="margin-top:16px">
+    <div class="card-head"><h3>${icon('box-archive')} Prontos aguardando retirada</h3><span class="muted">${prontos.length}</span></div>
+    ${prontos.slice(0, 8).map(({ o, d }) => { const w = lembrete(o); return `<div class="list-row">
+      <a class="badge b-gray mono" href="/os/${o.numero}">#${o.numero}</a>
+      <div class="grow"><div class="cell-main">${esc(o.equipamento)} · ${esc(o.clienteNome || '')}</div><div class="cell-sub">${o.data_conclusao ? 'pronto desde ' + fmtDate(o.data_conclusao) : 'pronto'}</div></div>
+      <span class="badge ${d >= 30 ? 'b-err' : d >= 15 ? 'b-warn' : 'b-gray'}">${d} dia${d === 1 ? '' : 's'}</span>
+      ${w ? `<a class="btn btn-sm" href="${esc(w)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Lembrar</a>` : ''}</div>`; }).join('')}
+  </div>` : ''}
   <div class="grid g-2" style="margin-top:16px">
     <div class="card">
       <div class="card-head"><h3>${icon('triangle-exclamation')} Estoque baixo</h3><a href="/produtos" class="btn btn-sm">Produtos</a></div>
@@ -61,12 +83,13 @@ function draw() {
       <div class="card-head"><h3>${icon('calendar-day')} Contas a pagar (7 dias)</h3><a href="/financeiro" class="btn btn-sm">Financeiro</a></div>
       ${pendentes.length ? pendentes.sort((a, b) => a.data_vencimento.localeCompare(b.data_vencimento)).slice(0, 6).map((f) => `<div class="list-row"><div class="grow"><div class="cell-main">${esc(f.descricao)}</div><div class="cell-sub">vence ${fmtDate(f.data_vencimento)}</div></div><strong class="mono">${money(f.valor)}</strong></div>`).join('') : empty('Nenhuma conta vencendo nos próximos dias.', 'circle-check')}
     </div>
-  </div>`;
+  </div>
+  ${state.user?.admin ? `<p class="muted" style="margin:18px 2px 0;font-size:13px" title="Contagem aproximada feita pelos aparelhos da equipe">${icon('database')} Uso do banco hoje: ~${lidas.toLocaleString('pt-BR')} de 50.000 leituras grátis (${pct}%)${pct >= 70 ? ' — <strong style="color:var(--err)">perto do limite</strong>' : ''}</p>` : ''}`;
   el.querySelector('#dNovaOs').onclick = () => abrirFormOS();
 }
 
 export default {
   title: 'Painel',
   mount(e) { el = e; draw(); },
-  refresh(name) { if (['os', 'financeiro', 'produtos', 'clientes', 'usuarios'].includes(name)) draw(); },
+  refresh(name) { if (['os', 'financeiro', 'produtos', 'clientes', 'usuarios', 'config'].includes(name)) draw(); },
 };

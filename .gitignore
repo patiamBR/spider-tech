@@ -9,3 +9,5 @@ legacy/whatsapp-service/media_cache/
 legacy/whatsapp-service/chats_cache.json
 legacy/whatsapp-service/*.log
 scripts/.senha-inicial*
+legacy/*.db
+tests/node_modules/
