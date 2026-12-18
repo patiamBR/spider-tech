@@ -9,6 +9,8 @@ import pdv from './views/pdv.js';
 import vendas from './views/vendas.js';
 import financeiro from './views/financeiro.js';
 import whatsapp from './views/whatsapp.js';
+import agenda from './views/agenda.js';
+import { iniciarAgenda, hojeAtivos, solicitados, respostaDoCliente } from './agenda.js';
 import * as W from './whats.js';
 import relatorios from './views/relatorios.js';
 import configuracoes, { abrirMinhaConta } from './views/configuracoes.js';
@@ -17,7 +19,7 @@ import { iniciarSyncPortal } from './portal-sync.js';
 import { iniciarRespostas } from './respostas.js';
 
 const ROUTES = {
-  painel: dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, whatsapp, atendimento: whatsapp, relatorios, configuracoes,
+  painel: dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, whatsapp, atendimento: whatsapp, agenda, relatorios, configuracoes,
 };
 
 const NAV = [
@@ -25,6 +27,7 @@ const NAV = [
   ['painel', 'gauge-high', 'Painel'],
   ['Operação'],
   ['os', 'screwdriver-wrench', 'Ordens de serviço', () => DB.all('os').filter(OS_ABERTAS).length],
+  ['agenda', 'calendar-days', 'Agenda', () => hojeAtivos().length + solicitados().filter((a) => a.data !== new Date().toLocaleDateString('sv-SE')).length],
   ['whatsapp', 'brands:whatsapp', 'WhatsApp', () => W.naoLidas.total],
   ['clientes', 'users', 'Clientes'],
   ['Comercial'],
@@ -82,7 +85,7 @@ function render() {
 DB.onChange((name) => {
   if (!current) return;
   if (name === 'config') applyEmpresa();
-  if (name === 'os') drawNav();
+  if (name === 'os' || name === 'agendamentos') drawNav();
   current.view.refresh?.(name);
 });
 
@@ -247,6 +250,8 @@ function iniciarWhats() {
     // Na tela do WhatsApp a própria tela mantém a contagem; fora dela, recontagem leve
     if (!location.pathname.startsWith('/whatsapp')) { clearTimeout(timer); timer = setTimeout(contar, 800); }
     const t = p.ticket || {};
+    // Cliente respondeu "SIM" a um agendamento: confirma sozinho
+    if (!(m.from_me === 1 || m.from_me === true) && !m.is_internal_note && !W.isGrupo(t)) respostaDoCliente(t.contact_phone || t.wa_chat_id, m.raw_body ?? m.body).catch(() => {});
     const pr = W.prefs();
     if (m.from_me === 1 || m.from_me === true || m.is_internal_note || t.muted) return;
     if (W.isGrupo(t) && !pr.avisarGrupos) return;
@@ -297,6 +302,7 @@ async function enter(user) {
     iniciarSyncPortal();
     iniciarUso();
     iniciarRespostas();
+    iniciarAgenda();
     iniciarWhats();
     // Documentos antigos sem carimbo de data: o administrador carimba uma vez (leitura por diferença)
     if (perfil.admin) setTimeout(async () => {

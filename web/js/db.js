@@ -62,13 +62,13 @@ const notify = (name) => {
   }, 40);
 };
 
-export const COLS = ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'usuarios', 'config', 'contasClientes', 'respostas'];
+export const COLS = ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'usuarios', 'config', 'contasClientes', 'respostas', 'agendamentos', 'pedidosAgenda'];
 
 // Coleções grandes: lidas por "diferença". O aparelho guarda tudo no cache local (IndexedDB) e,
 // ao abrir, pede ao servidor só os documentos com atualizadoEm >= o mais recente que já tem.
 // Exclusões viram uma "lápide" em excluidos/{col__id}, também lida por diferença.
 // Isso reduz as leituras (o plano gratuito permite 50 mil por dia).
-export const DELTA = ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban'];
+export const DELTA = ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'agendamentos'];
 const ms = (t) => (t?.toMillis ? t.toMillis() : 0);
 
 // Contagem aproximada de leituras vindas do servidor (para o aviso de uso no painel)

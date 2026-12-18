@@ -22,10 +22,10 @@ export const totaisOS = (o) => {
 };
 
 // ---------- Formulário (nova / editar) ----------
-export function abrirFormOS(os = null, clientePre = null) {
+export function abrirFormOS(os = null, clientePre = null, { pre = {}, onCriada } = {}) {
   const o = os || {
     status: 'Aguardando Análise', prioridade: 'Normal', data_inicial: today(), data_final: addDias(today(), 3),
-    garantia_dias: 90, tecnicoId: state.user?.uid, equipamento: 'Notebook',
+    garantia_dias: 90, tecnicoId: state.user?.uid, equipamento: 'Notebook', ...pre,
   };
   let cliente = clientePre || (o.clienteId ? DB.get('clientes', o.clienteId) : null);
   const tecs = tecnicos();
@@ -84,6 +84,7 @@ export function abrirFormOS(os = null, clientePre = null) {
         const ref = await DB.add('os', { ...d, numero, itens: [], desconto: 0, total: 0, faturado: false, historico: [{ em: new Date().toISOString(), por: state.user.nome, txt: `OS aberta (${d.status})` }] });
         toast(`OS #${numero} aberta.`);
         m.close();
+        try { onCriada?.({ id: ref.id, numero }); } catch (e2) { console.warn(e2); }
         go(`/os/${numero}`);
         enviarAbertura(ref.id);
       }
@@ -297,6 +298,7 @@ function drawDetalhe() {
       <select id="stSel" class="btn" style="width:auto">${OS_STATUS.map(([s]) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
       ${waLink(fone) ? `<a class="btn" id="wa" href="${waLink(fone, mensagemOS(o))}" target="_blank" rel="noopener">${icon('comment')} WhatsApp</a>` : ''}
       <button class="btn" id="portal">${icon('link')} Link do cliente</button>
+      <button class="btn" id="agendar" title="Agendar horário com o cliente">${icon('calendar-plus')} Agendar</button>
       <button class="btn" id="pdf">${icon('file-pdf')} PDF</button>
       <button class="btn" id="print">${icon('print')} Imprimir</button>
       <button class="btn" id="edit">${icon('pen')} Editar</button>
@@ -334,6 +336,11 @@ function drawDetalhe() {
   el.querySelector('#edit').onclick = () => abrirFormOS(o);
   el.querySelector('#print').onclick = () => imprimirOS(o);
   el.querySelector('#pdf').onclick = (e) => enviarPDFOS(o, e.currentTarget);
+  el.querySelector('#agendar').onclick = () => import('./agenda.js').then(({ abrirFormAgendamento }) => abrirFormAgendamento(null, {
+    cliente: DB.get('clientes', o.clienteId), nome: o.clienteNome, telefone: o.clienteTelefone, os: o,
+    tipo: ['Finalizado', 'Orçamento recusado'].includes(o.status) ? 'Retirar equipamento' : undefined,
+    equipamento: [o.equipamento, o.marcaModelo].filter(Boolean).join(' '),
+  }));
   el.querySelector('#portal').onclick = () => compartilharPortal(o.clienteId, fone, `Acompanhe sua OS #${o.numero}`);
   el.querySelector('#pgerar')?.addEventListener('click', () => compartilharPortal(o.clienteId, fone, `Acompanhe sua OS #${o.numero}`));
   el.querySelector('#pcopy')?.addEventListener('click', async () => {

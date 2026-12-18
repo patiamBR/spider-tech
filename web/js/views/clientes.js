@@ -4,6 +4,9 @@ import { removerComDesfazer, statusBadge } from '../state.js';
 import { iniciais } from './common.js';
 import { abrirFormOS, compartilharPortal } from './os.js';
 import { tokenDoCliente } from '../portal-sync.js';
+import * as AG from '../agenda.js';
+import { abrirAgendamento, abrirFormAgendamento, badgeAg } from './agenda.js';
+import { fmtDataCurta } from '../agenda-calc.js';
 import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 
 const TIPOS = ['Cliente', 'Fornecedor', 'Cliente Bloqueado'];
@@ -179,9 +182,20 @@ function drawDetalhe() {
       ${wa ? `<a class="btn" href="${wa}" target="_blank" rel="noopener">${icon('comment')} WhatsApp</a>` : ''}
       <button class="btn" id="portal">${icon('link')} Link do cliente</button>
       <button class="btn" id="edit">${icon('pen')} Editar</button>
+      <button class="btn" id="agendar">${icon('calendar-plus')} Agendar</button>
       <button class="btn btn-primary" id="nova">${icon('plus')} Nova OS</button>
     </div>
   </div>
+  ${(() => {
+    const ags = AG.doCliente(c.id);
+    if (!ags.length) return '';
+    const hoje = new Date().toLocaleDateString('sv-SE');
+    const prox = ags.filter((a) => AG.ativo(a) && a.data >= hoje);
+    const ant = ags.filter((a) => !prox.includes(a)).reverse().slice(0, 4);
+    const faltas = ags.filter((a) => a.status === 'Faltou').length;
+    return `<div class="card" style="margin-bottom:16px"><div class="card-head"><h3>${icon('calendar-days')} Agendamentos</h3>${faltas ? `<span class="badge b-err">${faltas} falta${faltas > 1 ? 's' : ''}</span>` : ''}</div>
+      ${[...prox, ...ant].map((a) => `<button class="list-row ag-row" data-ag="${esc(a.id)}"><span class="badge b-gray mono">${fmtDataCurta(a.data)} ${esc(a.hora)}</span><div class="grow"><div class="cell-main">${esc(a.tipo || '')}</div><div class="cell-sub">${esc(a.equipamento || a.obs || '')}</div></div>${badgeAg(a.status)}</button>`).join('')}</div>`;
+  })()}
   <div class="grid g-3">
     <div class="card"><div class="card-head"><h3>${icon('id-card')} Dados</h3></div><div class="card-body">
       <dl class="dl"><dt>Telefone</dt><dd class="mono">${esc(fmtPhone(c.telefone) || '—')}</dd><dt>CPF/CNPJ</dt><dd>${esc(c.documento || '—')}</dd>
@@ -203,11 +217,13 @@ function drawDetalhe() {
   el.querySelector('#edit').onclick = () => abrirFormCliente(c);
   el.querySelector('#portal').onclick = () => compartilharPortal(c.id, c.telefone);
   el.querySelector('#nova').onclick = () => abrirFormOS(null, c);
+  el.querySelector('#agendar').onclick = () => abrirFormAgendamento(null, { cliente: c });
+  el.querySelectorAll('[data-ag]').forEach((b) => (b.onclick = () => abrirAgendamento(DB.get('agendamentos', b.dataset.ag))));
   el.querySelectorAll('[data-href]').forEach((tr) => (tr.onclick = () => (go(tr.dataset.href))));
 }
 
 export default {
   title: 'Clientes',
   mount(e, params) { el = e; detalheId = params[0] || null; detalheId ? drawDetalhe() : mountLista(); },
-  refresh(name) { if (!['clientes', 'os', 'vendas', 'contasClientes'].includes(name)) return; detalheId ? drawDetalhe() : drawLista(); },
+  refresh(name) { if (!['clientes', 'os', 'vendas', 'contasClientes', 'agendamentos'].includes(name)) return; detalheId ? drawDetalhe() : drawLista(); },
 };

@@ -119,6 +119,9 @@ export default {
           <div class="card"><div class="card-head"><h3><i class="fa-brands fa-whatsapp"></i> WhatsApp</h3></div><div class="card-body">
             <div id="cfgWaSelo" class="wa-cfg-selo">${seloEstado(W.estadoAtual())}</div>
             <div class="wa-cx-botoes"><button class="btn btn-sm btn-primary" id="cfgWaCx">${icon('gear')} Configurações do WhatsApp</button><button class="btn btn-sm" id="cfgWhats">${icon('bolt')} Mensagens e avisos</button></div></div></div>
+          <div class="card"><div class="card-head"><h3>${icon('calendar-days')} Agenda</h3></div><div class="card-body">
+            <p class="muted" style="margin-top:0">Horário de atendimento, tipos de atendimento, folgas, agendamento pelo site e lembretes pelo WhatsApp.</p>
+            <button class="btn btn-block" id="cfgAgenda">${icon('sliders')} Configurar agenda</button></div></div>
           <div class="card"><div class="card-head"><h3>${icon('users-gear')} Usuários</h3>${isAdmin() ? `<button class="btn btn-sm" id="novoU">${icon('plus')} Novo</button>` : ''}</div><div id="usuarios"></div></div>
           <div class="card"><div class="card-head"><h3>${icon('database')} Backup</h3></div><div class="card-body">
             <p class="muted" style="margin-top:0">Uma cópia completa (com fotos) é feita sozinha todo dia de madrugada e guardada por 30 dias fora do Firebase. Aqui você baixa na hora os dados (clientes, OS, vendas, financeiro…) em um arquivo JSON.</p>
@@ -155,6 +158,7 @@ export default {
     el.querySelector('#conta').onclick = abrirMinhaConta;
     el.querySelector('#cfgWhats').onclick = configurarWhats;
     el.querySelector('#cfgWaCx').onclick = abrirConexao;
+    el.querySelector('#cfgAgenda').onclick = () => import('./agenda.js').then((m) => m.abrirConfigAgenda());
     const raiz = el;
     const pararEstado = W.onEstado((st) => { const b = raiz.querySelector('#cfgWaSelo'); if (b && document.body.contains(b)) b.innerHTML = seloEstado(st); else pararEstado(); });
     W.atualizarEstado();

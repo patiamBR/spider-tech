@@ -3,6 +3,9 @@ import { esc, money, icon, empty, fmtDate, waLink } from '../ui.js';
 import { linkPortal } from '../portal-sync.js';
 import { OS_STATUS, OS_ABERTAS, statusBadge, state } from '../state.js';
 import { abrirFormOS } from './os.js';
+import * as AG from '../agenda.js';
+import { abrirAgendamento, abrirFormAgendamento, badgeAg } from './agenda.js';
+import { hojeISO, fmtDataCurta } from '../agenda-calc.js';
 
 let el;
 const mesAtual = () => new Date().toISOString().slice(0, 7);
@@ -48,6 +51,18 @@ function draw() {
     <a class="card stat" href="/financeiro"><div class="ic t-ok">${icon('arrow-trend-up')}</div><div><small>Receitas do mês</small><strong class="mono">${money(receitas)}</strong></div></a>
     <a class="card stat" href="/financeiro"><div class="ic ${receitas - despesas >= 0 ? 't-violet' : 't-err'}">${icon('scale-balanced')}</div><div><small>Saldo do mês</small><strong class="mono">${money(receitas - despesas)}</strong></div></a>
   </div>
+  ${(() => {
+    const hoje = AG.doDia(hojeISO()).filter((a) => a.status !== 'Cancelado');
+    const sol = AG.solicitados();
+    if (!hoje.length && !sol.length) return '';
+    const agora = new Date().toTimeString().slice(0, 5);
+    return `<div class="card" style="margin-top:16px">
+      <div class="card-head"><h3>${icon('calendar-days')} Agenda de hoje</h3><div class="actions"><button class="btn btn-sm" id="dAgendar">${icon('plus')} Agendar</button><a href="/agenda" class="btn btn-sm">Ver agenda</a></div></div>
+      ${sol.length ? `<a class="list-row" href="/agenda"><span class="badge b-violet">${sol.length}</span><div class="grow"><div class="cell-main">${sol.length > 1 ? 'pedidos de horário' : 'pedido de horário'} pelo site aguardando aprovação</div><div class="cell-sub">${sol.slice(0, 3).map((a) => `${esc(a.clienteNome)} · ${fmtDataCurta(a.data)} ${esc(a.hora)}`).join(' — ')}</div></div></a>` : ''}
+      ${hoje.map((a) => `<button class="list-row ag-row ${a.hora < agora && AG.ativo(a) ? 'atrasado' : ''}" data-ag="${esc(a.id)}"><span class="badge b-gray mono">${esc(a.hora)}</span>
+        <div class="grow"><div class="cell-main">${esc(a.clienteNome)}</div><div class="cell-sub">${esc(a.tipo || '')}${a.equipamento ? ' · ' + esc(a.equipamento) : ''}</div></div>${badgeAg(a.status)}</button>`).join('')}
+    </div>`;
+  })()}
   <div class="grid g-3" style="margin-top:16px">
     <div class="card span-2">
       <div class="card-head"><h3>${icon('clock')} Ordens de serviço em aberto</h3><a href="/os" class="btn btn-sm">Ver todas</a></div>
@@ -86,10 +101,12 @@ function draw() {
   </div>
   ${state.user?.admin ? `<p class="muted" style="margin:18px 2px 0;font-size:13px" title="Contagem aproximada feita pelos aparelhos da equipe">${icon('database')} Uso do banco hoje: ~${lidas.toLocaleString('pt-BR')} de 50.000 leituras grátis (${pct}%)${pct >= 70 ? ' — <strong style="color:var(--err)">perto do limite</strong>' : ''}</p>` : ''}`;
   el.querySelector('#dNovaOs').onclick = () => abrirFormOS();
+  el.querySelector('#dAgendar')?.addEventListener('click', () => abrirFormAgendamento());
+  el.querySelectorAll('[data-ag]').forEach((b) => (b.onclick = () => abrirAgendamento(DB.get('agendamentos', b.dataset.ag))));
 }
 
 export default {
   title: 'Painel',
   mount(e) { el = e; draw(); },
-  refresh(name) { if (['os', 'financeiro', 'produtos', 'clientes', 'usuarios', 'config'].includes(name)) draw(); },
+  refresh(name) { if (['os', 'financeiro', 'produtos', 'clientes', 'usuarios', 'config', 'agendamentos'].includes(name)) draw(); },
 };

@@ -5,7 +5,8 @@ import { firebaseConfig } from './config.js';
 import { esc, money, fmtDate, waLink, fmtPhone } from './ui.js';
 import { ETAPAS_FOTO, abrirFoto } from './fotos.js';
 import { gerarPDF, CSS as CSS_DOC } from './pdf.js';
-import { getDoc, setDoc, serverTimestamp } from '/vendor/firebase/firebase-firestore.js';
+import { getDoc, setDoc, serverTimestamp, collection } from '/vendor/firebase/firebase-firestore.js';
+import { configCompleta, horarios, hojeISO, addDias, fmtDataLonga, DIAS_CURTOS, diaSemana, expediente } from './agenda-calc.js';
 
 const ETAPAS = [
   ['Recebido', 'inbox'],
@@ -95,6 +96,7 @@ export function render(d) {
   main.innerHTML = `
     <section class="p-hero"><h1>Olá${d.cliente ? ', ' + esc(d.cliente) : ''}!</h1>
       <p>${abertas.length ? `Você tem <strong>${abertas.length}</strong> ${abertas.length > 1 ? 'serviços em andamento' : 'serviço em andamento'}. Esta página se atualiza sozinha.` : 'Nenhum serviço em andamento no momento.'}</p></section>
+    ${htmlAgenda(d)}
     ${abertas.map((o, i) => cardOS(o, emp, i === 0)).join('')}
     ${fechadas.length ? `<h3 class="p-grupo">Serviços anteriores</h3>${fechadas.map((o) => cardOS(o, emp, false)).join('')}` : ''}
     ${!oss.length ? `<div class="card p-empty"><i class="fa-solid fa-clipboard-check"></i><p>Assim que você deixar um equipamento conosco, ele aparece aqui.</p></div>` : ''}
@@ -213,6 +215,7 @@ function ligarCliques() { if (!main || main.__lig) return; main.__lig = 1; main.
   if (ver) { verDocumento(ver.dataset.ver); return; }
   const ac = e.target.closest('[data-acao]');
   if (ac) { responder(ac); return; }
+  if (e.target.closest('[data-agendar]')) { abrirAgendar(); return; }
   const im = e.target.closest('img[data-foto]');
   if (im?.src) { abrirFoto(im.src, im.dataset.leg); return; }
   const h = e.target.closest('.p-os-head');
@@ -237,4 +240,114 @@ if (!window.__portalTeste && !window.__modoConta) {
       carregarFotos(ler);
     }, () => erro('Não foi possível carregar. Verifique sua internet.'));
   }
+}
+
+// ---------- Agenda: horários marcados e pedido de horário ----------
+const ROTULO_AG = { Solicitado: ['Aguardando confirmação da loja', 'pend'], Agendado: ['Marcado', 'ok'], Confirmado: ['Confirmado', 'ok'], Atendido: ['Atendido', 'fim'], Faltou: ['Não compareceu', 'fim'], Cancelado: ['Cancelado', 'fim'] };
+const pedidoLocal = () => { try { return JSON.parse(sessionStorage.getItem('pf-pedido-ag') || 'null'); } catch { return null; } };
+
+function htmlAgenda(d) {
+  const hoje = hojeISO();
+  const lista = (d.agenda || []).filter((a) => a.data >= hoje && ['Solicitado', 'Agendado', 'Confirmado'].includes(a.status));
+  const p = pedidoLocal();
+  if (p && !lista.some((a) => a.data === p.data && a.hora === p.hora) && p.data >= hoje) lista.push({ ...p, status: 'Solicitado' });
+  else if (p) sessionStorage.removeItem('pf-pedido-ag');
+  const pode = tokenAtual && agendaPub && agendaPub !== false;
+  if (agendaPub === null && tokenAtual) {
+    agendaPub = undefined;
+    lerAgendaPublica().then((x) => { agendaPub = x ? true : false; atualizarAgenda(); }).catch(() => { agendaPub = false; });
+  }
+  if (!lista.length && !pode) return '';
+  return `<section class="card p-agenda">
+    <div class="p-agenda-h"><span class="p-ic"><i class="fa-regular fa-calendar-check"></i></span><div><strong>Atendimento na loja</strong><small>${lista.length ? 'Seus horários marcados' : 'Marque um horário para vir à loja, sem fila.'}</small></div>
+      ${pode ? `<button class="btn btn-sm btn-primary" data-agendar><i class="fa-solid fa-plus"></i> Agendar</button>` : ''}</div>
+    ${lista.map((a) => { const [r, c] = ROTULO_AG[a.status] || [a.status, '']; return `<div class="p-ag-item"><div><b>${esc(fmtDataLonga(a.data))} às ${esc(a.hora)}</b><small>${esc(a.tipo || '')}${a.equipamento ? ' · ' + esc(a.equipamento) : ''}</small></div><span class="p-ag-st ${c}">${esc(r)}</span></div>`; }).join('')}
+  </section>`;
+}
+
+let agendaPub = null; // null = não carregou; false = desligada
+// Troca só o bloco da agenda (sem redesenhar a página e as fotos)
+function atualizarAgenda() {
+  if (!dadosAtuais || !main) return;
+  const html = htmlAgenda(dadosAtuais);
+  const atual = main.querySelector('.p-agenda');
+  if (atual) atual.outerHTML = html || '';
+  else if (html) main.querySelector('.p-hero')?.insertAdjacentHTML('afterend', html);
+}
+async function lerAgendaPublica() {
+  const s = await getDoc(doc(fs(), 'agendaPublica', 'geral'));
+  if (!s.exists()) return null;
+  const d = s.data();
+  if (d.cfg?.portalAtivo === false) return null;
+  return d;
+}
+
+async function abrirAgendar() {
+  const v = document.createElement('div');
+  v.className = 'p-viewer p-ag-modal';
+  v.innerHTML = `<div class="p-ag-caixa"><div class="p-ag-topo"><strong>Agendar horário na loja</strong><button class="btn btn-sm" data-fechar aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div><div class="p-ag-corpo"><div class="p-loading"><div class="spinner"></div></div></div></div>`;
+  document.body.appendChild(v); document.body.style.overflow = 'hidden';
+  const fechar = () => { v.remove(); document.body.style.overflow = ''; };
+  v.addEventListener('click', (e) => { if (e.target === v || e.target.closest('[data-fechar]')) fechar(); });
+  const corpo = v.querySelector('.p-ag-corpo');
+  let pub;
+  try { pub = await lerAgendaPublica(); } catch { pub = null; }
+  if (!pub) { corpo.innerHTML = `<p class="p-frase">O agendamento pelo site não está disponível agora. Fale com a loja pelo WhatsApp.</p>`; return; }
+  const cfg = configCompleta(pub.cfg);
+  const tipos = pub.cfg.tipos?.length ? pub.cfg.tipos : cfg.tipos.filter((t) => t.portal !== false);
+  const ant = (Number(pub.cfg.antecedenciaHoras) || 0) * 60;
+  const escolha = { tipo: tipos[0]?.nome, dur: tipos[0]?.duracao || 30, data: '', hora: '' };
+  const livres = (data) => horarios(cfg, data, (pub.ocup || {})[data] || [], escolha.dur, { antecedenciaMin: ant }).filter((h) => h.livre);
+  const dias = () => {
+    const out = [];
+    for (let i = 0; i <= (Number(pub.cfg.diasPortal) || 21) && out.length < 30; i++) {
+      const d = addDias(hojeISO(), i);
+      if (!expediente(cfg, d).aberto) continue;
+      out.push({ d, n: livres(d).length });
+    }
+    return out;
+  };
+  const desenhar = () => {
+    const ds = dias();
+    if (!escolha.data || !ds.some((x) => x.d === escolha.data && x.n)) escolha.data = ds.find((x) => x.n)?.d || '';
+    const hs = escolha.data ? livres(escolha.data) : [];
+    if (!hs.some((h) => h.hora === escolha.hora)) escolha.hora = '';
+    corpo.innerHTML = `
+      ${pub.empresa?.endereco ? `<div class="p-info"><i class="fa-solid fa-location-dot"></i><span>${esc(pub.empresa.endereco)}</span></div>` : ''}
+      <h4>1. O que você precisa?</h4>
+      <div class="p-ag-chips">${tipos.map((t) => `<button class="p-ag-chip ${t.nome === escolha.tipo ? 'sel' : ''}" data-tipo="${esc(t.nome)}" data-dur="${Number(t.duracao) || 30}">${esc(t.nome)}</button>`).join('')}</div>
+      <h4>2. Escolha o dia</h4>
+      <div class="p-ag-dias">${ds.map((x) => `<button class="p-ag-dia ${x.d === escolha.data ? 'sel' : ''}" data-dia="${x.d}" ${x.n ? '' : 'disabled'}><small>${DIAS_CURTOS[diaSemana(x.d)]}</small><b>${x.d.slice(8, 10)}/${x.d.slice(5, 7)}</b><small>${x.n ? `${x.n} livre${x.n > 1 ? 's' : ''}` : 'lotado'}</small></button>`).join('') || '<p class="p-frase">Nenhum dia disponível nas próximas semanas.</p>'}</div>
+      ${escolha.data ? `<h4>3. Escolha o horário <small>${esc(fmtDataLonga(escolha.data))}</small></h4>
+        <div class="p-ag-chips">${hs.map((h) => `<button class="p-ag-chip hora ${h.hora === escolha.hora ? 'sel' : ''}" data-hora="${h.hora}">${h.hora}</button>`).join('')}</div>` : ''}
+      ${escolha.hora ? `<h4>4. Detalhes (opcional)</h4>
+        <input class="p-ag-in" id="pagEquip" maxlength="120" placeholder="Equipamento (ex.: notebook Dell)" value="${esc(escolha.equip || '')}">
+        <textarea class="p-ag-in" id="pagObs" maxlength="500" rows="2" placeholder="Conte o problema ou o que precisa">${esc(escolha.obs || '')}</textarea>
+        <button class="btn btn-primary p-ag-ok" data-enviar><i class="fa-solid fa-check"></i> Pedir horário: ${esc(fmtDataLonga(escolha.data))} às ${esc(escolha.hora)}</button>
+        <p class="p-ag-nota">A loja confirma pelo WhatsApp. Se precisar mudar, é só avisar.</p>` : ''}`;
+  };
+  desenhar();
+  corpo.addEventListener('input', (e) => { if (e.target.id === 'pagEquip') escolha.equip = e.target.value; if (e.target.id === 'pagObs') escolha.obs = e.target.value; });
+  corpo.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-tipo]');
+    if (t) { escolha.tipo = t.dataset.tipo; escolha.dur = Number(t.dataset.dur) || 30; desenhar(); return; }
+    const dd = e.target.closest('[data-dia]');
+    if (dd) { escolha.data = dd.dataset.dia; escolha.hora = ''; desenhar(); return; }
+    const h = e.target.closest('[data-hora]');
+    if (h) { escolha.hora = h.dataset.hora; desenhar(); corpo.querySelector('#pagEquip')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const env = e.target.closest('[data-enviar]');
+    if (!env) return;
+    env.disabled = true; env.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando…';
+    const pedido = { token: tokenAtual, data: escolha.data, hora: escolha.hora, tipo: escolha.tipo, equipamento: (escolha.equip || '').trim().slice(0, 120), obs: (escolha.obs || '').trim().slice(0, 500), nome: String(dadosAtuais?.contato?.nome || dadosAtuais?.cliente || '').slice(0, 80), em: serverTimestamp() };
+    try {
+      await setDoc(doc(collection(fs(), 'pedidosAgenda')), pedido);
+      sessionStorage.setItem('pf-pedido-ag', JSON.stringify({ data: pedido.data, hora: pedido.hora, tipo: pedido.tipo, equipamento: pedido.equipamento }));
+      corpo.innerHTML = `<div class="p-ag-sucesso"><i class="fa-solid fa-circle-check"></i><h3>Pedido enviado!</h3><p>${esc(fmtDataLonga(pedido.data))} às <b>${esc(pedido.hora)}</b><br>${esc(pedido.tipo)}</p><p>A loja vai confirmar pelo WhatsApp.</p><button class="btn btn-primary" data-fechar>Fechar</button></div>`;
+      atualizarAgenda();
+    } catch (err) {
+      console.error(err);
+      env.disabled = false; env.innerHTML = '<i class="fa-solid fa-check"></i> Tentar de novo';
+      alert('Não foi possível enviar o pedido. Verifique a internet e tente de novo.');
+    }
+  });
 }

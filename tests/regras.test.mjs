@@ -86,3 +86,31 @@ test('fotos: equipe cria até ~1 MB; visitante lê pelo id mas não lista nem cr
   await assertFails(getDocs(collection(como(), 'osFotos')));
   await assertFails(setDoc(doc(como(), 'osFotos', 'f3'), { img: 'x' }));
 });
+
+test('agenda: equipe grava agendamentos; visitante não lê', async () => {
+  await assertSucceeds(setDoc(doc(como('tec'), 'agendamentos', 'a1'), { clienteNome: 'Ana', data: '2027-01-04', hora: '09:00', status: 'Agendado' }));
+  await assertFails(getDoc(doc(como(), 'agendamentos', 'a1')));
+  await assertFails(setDoc(doc(como(), 'agendamentos', 'a2'), { data: '2027-01-04' }));
+});
+
+test('agenda pública: visitante lê pelo id, não lista nem grava; equipe grava', async () => {
+  await assertSucceeds(setDoc(doc(como('tec'), 'agendaPublica', 'geral'), { ocup: {} }));
+  await assertSucceeds(getDoc(doc(como(), 'agendaPublica', 'geral')));
+  await assertFails(getDocs(collection(como(), 'agendaPublica')));
+  await assertFails(setDoc(doc(como(), 'agendaPublica', 'geral'), { ocup: {} }));
+});
+
+test('pedido de horário: só com link válido e campos certos; visitante não lê', async () => {
+  const v = como();
+  const ok = { token: 'abcdefghjk', data: '2027-01-04', hora: '09:00', tipo: 'Retirar equipamento', equipamento: 'Notebook', obs: '', nome: 'Ana', em: serverTimestamp() };
+  await assertSucceeds(setDoc(doc(v, 'pedidosAgenda', 'p1'), ok));
+  await assertFails(setDoc(doc(v, 'pedidosAgenda', 'p2'), { ...ok, token: 'zzzzzzzzzz' }));
+  await assertFails(setDoc(doc(v, 'pedidosAgenda', 'p3'), { ...ok, data: 'amanhã' }));
+  await assertFails(setDoc(doc(v, 'pedidosAgenda', 'p4'), { ...ok, hora: '9h' }));
+  await assertFails(setDoc(doc(v, 'pedidosAgenda', 'p5'), { ...ok, status: 'Confirmado' }));
+  await assertFails(setDoc(doc(v, 'pedidosAgenda', 'p6'), { ...ok, obs: 'x'.repeat(501) }));
+  await assertFails(getDoc(doc(v, 'pedidosAgenda', 'p1')));
+  await assertFails(getDocs(collection(v, 'pedidosAgenda')));
+  await assertSucceeds(getDocs(collection(como('tec'), 'pedidosAgenda')));
+  await assertSucceeds(deleteDoc(doc(como('tec'), 'pedidosAgenda', 'p1')));
+});

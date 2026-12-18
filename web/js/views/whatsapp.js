@@ -10,6 +10,9 @@ import { totaisOS } from './os.js';
 import { enviarPDFNoWhats } from './imprimir.js';
 import * as M from '../whats-modelos.js';
 import { abrirConexao, seloEstado } from './whats-conexao.js';
+import { proximosDoTelefone } from '../agenda.js';
+import { abrirFormAgendamento, abrirAgendamento, badgeAg } from './agenda.js';
+import { fmtDataLonga } from '../agenda-calc.js';
 
 let el = null;
 let conversas = [];
@@ -262,12 +265,16 @@ function desenharTopo() {
     <div class="wa-topo-c"><strong>${esc(nomeConversa(t))}</strong><small>${esc(telConversa(t))}${cli ? ` · <a href="/clientes/${cli.id}">${icon('id-card')} ${esc(cli.nome)}</a>` : ''}</small></div>
     <div class="wa-topo-a">
       ${osAbertas.slice(0, 3).map((o) => `<a class="btn btn-sm" href="/os/${o.numero}" title="${esc(o.equipamento || '')} — ${esc(o.status)}">${icon('screwdriver-wrench')} <span class="wa-rot">OS #</span>${o.numero}</a>`).join('')}
+      ${W.isGrupo(t) ? '' : (() => { const p = proximosDoTelefone(t.contact_phone || t.wa_chat_id)[0]; return p ? `<button class="btn btn-sm wa-ag-prox" data-ag-id="${esc(p.id)}" title="${esc(p.tipo || '')} — ${esc(p.status)}">${icon('calendar-check')}<span class="wa-rot"> ${esc(p.data.slice(8, 10) + '/' + p.data.slice(5, 7))} ${esc(p.hora)}</span></button>` : ''; })()}
+      ${W.isGrupo(t) ? '' : `<button class="btn btn-sm" id="waAgendar" title="Agendar atendimento na loja">${icon('calendar-plus')}<span class="wa-rot"> Agendar</span></button>`}
       ${W.isGrupo(t) ? '' : `<button class="btn btn-sm" id="waNovaOs" title="Nova OS">${icon('plus')}<span class="wa-rot"> Nova OS</span></button>`}
       ${!cli && !W.isGrupo(t) ? `<button class="icon-btn" id="waCadastrar" title="Cadastrar cliente">${icon('user-plus')}</button>` : ''}
       ${W.isGrupo(t) ? '' : `<button class="icon-btn ${comFicha && telaLarga() ? 'ativo' : ''}" id="waFichaBtn" title="Painel do cliente">${icon('address-card')}</button>`}
       <button class="icon-btn" id="waMenu" title="Mais opções">${icon('ellipsis-vertical')}</button>
     </div>`;
   top.querySelector('#waMenu').onclick = (e) => menuConversa(aberta(), e.currentTarget);
+  top.querySelector('#waAgendar')?.addEventListener('click', () => abrirFormAgendamento(null, { cliente: clienteDa(t), nome: t.contact_name_source === 'whatsapp_number' ? '' : t.contact_name, telefone: digits(t.contact_phone || t.wa_chat_id) }));
+  top.querySelector('[data-ag-id]')?.addEventListener('click', (e) => abrirAgendamento(DB.get('agendamentos', e.currentTarget.dataset.agId)));
   top.querySelector('#waFichaBtn')?.addEventListener('click', () => {
     if (telaLarga()) { comFicha = !comFicha; desenharTopo(); return; }
     const m = modal({ title: 'Cliente', body: `<div class="wa-ficha-modal">${htmlFicha(aberta())}</div>` });
@@ -302,6 +309,7 @@ function htmlFicha(t) {
   return `<div class="wa-f-cab">${avatar(t)}<div><strong>${esc(cli.nome)}</strong><small>${esc(fmtPhone(cli.telefone))}${cli.documento ? ' · ' + esc(cli.documento) : ''}</small>${cli.email ? `<small>${esc(cli.email)}</small>` : ''}</div></div>
     <div class="wa-f-acoes"><a class="btn btn-sm" href="/clientes/${cli.id}">${icon('id-card')} Ficha</a><button class="btn btn-sm" data-f="os">${icon('plus')} Nova OS</button><button class="btn btn-sm" data-f="link" title="Pôr na mensagem o link de acompanhamento">${icon('link')} Link</button></div>
     ${devendo > 0 ? `<div class="wa-f-alerta">${icon('circle-exclamation')} A receber: <b>${money(devendo)}</b> (${pend.length} ${pend.length > 1 ? 'lançamentos' : 'lançamento'})</div>` : ''}
+    ${(() => { const ags = proximosDoTelefone(cli.telefone || t.contact_phone); return ags.length ? `<h5>Próximos horários</h5>${ags.slice(0, 3).map((a) => `<button class="wa-f-ag" data-agf="${esc(a.id)}"><span><b>${esc(fmtDataLonga(a.data))} · ${esc(a.hora)}</b><small>${esc(a.tipo || '')}</small></span>${badgeAg(a.status)}</button>`).join('')}` : ''; })()}
     <h5>OS abertas</h5>${abertas.length ? abertas.map(linhaOS).join('') : '<p class="muted wa-f-nada">Nenhuma.</p>'}
     ${antigas.length ? `<h5>Últimas OS</h5>${antigas.map(linhaOS).join('')}` : ''}
     ${vendas.length ? `<h5>Últimas compras</h5>${vendas.map((v) => `<div class="wa-f-venda"><span><b>#${v.numero}</b> ${fmtDate(v.data)}</span><span class="mono">${money(v.total)}</span></div>`).join('')}` : ''}`;
@@ -314,6 +322,8 @@ function ligarFicha(box, fechar = () => {}) {
     const f = e.target.closest('[data-f]')?.dataset.f;
     if (f === 'cadastrar') { fechar(); abrirFormCliente(dadosNovoCliente(t), () => { indiceClientes = null; desenharTopo(); desenharLista(); }); }
     if (f === 'os') { fechar(); const c = clienteDa(t); if (c) abrirFormOS(null, c); }
+    const agf = e.target.closest('[data-agf]');
+    if (agf) { fechar(); abrirAgendamento(DB.get('agendamentos', agf.dataset.agf)); return; }
     if (f === 'link') { fechar(); aplicarModelo('Olá, {nome}! Por este link você acompanha seus serviços com a gente: {link}'); }
     const pdf = e.target.closest('[data-pdf]');
     if (pdf) {
@@ -992,5 +1002,6 @@ export default {
   refresh(name) {
     if (name === 'clientes' || name === 'os') { indiceClientes = null; desenharLista(); desenharTopo(); }
     else if (name === 'vendas' || name === 'financeiro') desenharFicha();
+    else if (name === 'agendamentos') desenharTopo();
   },
 };

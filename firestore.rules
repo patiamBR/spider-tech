@@ -62,9 +62,31 @@ service cloud.firestore {
       allow update: if membro() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['aplicada']);
       allow delete: if membro();
     }
+    // Agenda pública: horários ocupados (sem nomes) para a página do cliente escolher um horário.
+    match /agendaPublica/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if membro();
+    }
+    // Pedido de horário feito pela página do cliente (só quem tem o link); a equipe transforma em agendamento.
+    match /pedidosAgenda/{id} {
+      allow get: if false;
+      allow list: if membro() || backup();
+      allow update, delete: if membro();
+      allow create: if request.resource.data.keys().hasOnly(['token', 'data', 'hora', 'tipo', 'equipamento', 'obs', 'nome', 'em'])
+        && request.resource.data.token is string
+        && exists(/databases/$(database)/documents/portal/$(request.resource.data.token))
+        && request.resource.data.data is string && request.resource.data.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.hora is string && request.resource.data.hora.matches('^[0-2][0-9]:[0-5][0-9]$')
+        && request.resource.data.tipo is string && request.resource.data.tipo.size() <= 80
+        && (!('equipamento' in request.resource.data) || (request.resource.data.equipamento is string && request.resource.data.equipamento.size() <= 120))
+        && (!('obs' in request.resource.data) || (request.resource.data.obs is string && request.resource.data.obs.size() <= 500))
+        && (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 80))
+        && request.resource.data.em == request.time;
+    }
     match /{col}/{id} {
-      allow read: if (membro() || backup()) && col in ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'excluidos'];
-      allow write: if membro() && col in ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'excluidos'];
+      allow read: if (membro() || backup()) && col in ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'excluidos', 'agendamentos'];
+      allow write: if membro() && col in ['clientes', 'produtos', 'servicos', 'os', 'vendas', 'financeiro', 'kanban', 'kanbanColunas', 'excluidos', 'agendamentos'];
     }
   }
 }

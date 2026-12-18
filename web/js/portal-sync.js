@@ -33,6 +33,10 @@ function resumo(clienteId) {
     cliente: (c.nome || '').split(' ')[0],
     contato: { nome: c.nome || '' }, // só o nome, para preencher o cadastro (telefone e e-mail não ficam no link)
     empresa: { nome: e.nome_fantasia || 'Patrick Fernando Tecnologia', whatsapp: e.whatsapp || '', telefone: e.telefone || '', endereco: [e.endereco, e.cidade && `${e.cidade}/${e.uf || ''}`].filter(Boolean).join(' — '), garantia: e.termo_garantia || '', taxa: e.taxa_analise == null || e.taxa_analise === '' ? 50 : Number(e.taxa_analise) || 0 },
+    // Horários marcados na loja (do último mês em diante); o cliente vê e pode pedir outro
+    agenda: DB.all('agendamentos').filter((a) => a.clienteId === clienteId && a.data >= new Date(Date.now() - 30 * 864e5).toLocaleDateString('sv-SE'))
+      .sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora)).slice(-20)
+      .map((a) => ({ data: a.data, hora: a.hora, tipo: a.tipo || '', status: a.status, equipamento: a.equipamento || '' })),
     compras: DB.all('vendas').filter((v) => v.clienteId === clienteId).sort((a, b) => (b.numero || 0) - (a.numero || 0)).slice(0, 30)
       .map((v) => ({ numero: v.numero, data: v.data || '', forma: v.forma_pagamento || '', total: v.total || 0, itens: (v.itens || []).map((i) => ({ nome: i.nome, qtd: i.qtd })) })),
     os: oss.map((o) => ({
@@ -56,7 +60,7 @@ const assin = new Map(JSON.parse(localStorage.getItem('st-portal') || '[]'));
 let timer;
 export function iniciarSyncPortal() {
   DB.onChange((name) => {
-    if (!['os', 'clientes', 'config', 'vendas'].includes(name)) return;
+    if (!['os', 'clientes', 'config', 'vendas', 'agendamentos'].includes(name)) return;
     clearTimeout(timer);
     timer = setTimeout(sincronizar, 300);
   });
@@ -69,7 +73,7 @@ export function iniciarSyncPortal() {
 export const publicarAgora = () => { clearTimeout(timer); return sincronizar(); };
 async function sincronizar() {
   if (!DB.ready('os') || !DB.ready('clientes')) return;
-  const ids = new Set([...DB.all('os'), ...DB.all('vendas')].map((o) => o.clienteId).filter(Boolean));
+  const ids = new Set([...DB.all('os'), ...DB.all('vendas'), ...DB.all('agendamentos')].map((o) => o.clienteId).filter(Boolean));
   for (const id of ids) {
     const c = DB.get('clientes', id);
     if (!c?.portalToken) continue; // só quem já recebeu link
