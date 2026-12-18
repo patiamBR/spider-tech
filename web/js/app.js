@@ -8,15 +8,16 @@ import { produtos, servicos } from './views/catalogo.js';
 import pdv from './views/pdv.js';
 import vendas from './views/vendas.js';
 import financeiro from './views/financeiro.js';
-import atendimento from './views/atendimento.js';
+import whatsapp from './views/whatsapp.js';
+import * as W from './whats.js';
 import relatorios from './views/relatorios.js';
 import configuracoes, { abrirMinhaConta } from './views/configuracoes.js';
 import { abrirFormOS } from './views/os.js';
 import { iniciarSyncPortal } from './portal-sync.js';
-import { iniciarRespostas } from './respostas.js';
+import { iniciarRespostas, avisar } from './respostas.js';
 
 const ROUTES = {
-  painel: dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, atendimento, relatorios, configuracoes,
+  painel: dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, whatsapp, atendimento: whatsapp, relatorios, configuracoes,
 };
 
 const NAV = [
@@ -24,7 +25,7 @@ const NAV = [
   ['painel', 'gauge-high', 'Painel'],
   ['Operação'],
   ['os', 'screwdriver-wrench', 'Ordens de serviço', () => DB.all('os').filter(OS_ABERTAS).length],
-  ['atendimento', 'comments', 'Atendimento'],
+  ['whatsapp', 'brands:whatsapp', 'WhatsApp', () => W.naoLidas.total],
   ['clientes', 'users', 'Clientes'],
   ['Comercial'],
   ['pdv', 'cash-register', 'PDV'],
@@ -50,16 +51,26 @@ function drawNav() {
   $('#nav').innerHTML = NAV.map(([r, ic, label, count]) => {
     if (ic === undefined) return `<div class="nav-sec">${esc(r)}</div>`;
     const n = count?.();
-    return `<a class="nav-a ${r === route ? 'active' : ''}" href="/${r}">${icon(ic)}<span>${esc(label)}</span>${n ? `<span class="count">${n}</span>` : ''}</a>`;
+    const ico = ic.startsWith('brands:') ? `<i class="fa-brands fa-${ic.slice(7)}"></i>` : icon(ic);
+    return `<a class="nav-a ${r === route ? 'active' : ''}" href="/${r}">${ico}<span>${esc(label)}</span>${n ? `<span class="count">${n}</span>` : ''}</a>`;
   }).join('');
 }
 
 function render() {
-  const { route, params } = parseHash();
+  let { route, params } = parseHash();
+  // Endereço antigo do quadro de atendimento
+  if (route === 'atendimento') { history.replaceState(null, '', '/whatsapp' + location.search); route = 'whatsapp'; }
+  if (current && current.route === route && current.view.update) {
+    current.view.update(params);
+    drawNav();
+    $('#shell').classList.remove('menu-open');
+    return;
+  }
   const view = ROUTES[route];
   const el = $('#view');
   current?.view.unmount?.();
   el.innerHTML = '';
+  el.classList.toggle('view-full', route === 'whatsapp');
   current = { route, view };
   view.mount(el, params);
   drawNav();
@@ -175,6 +186,22 @@ function setupShell() {
   window.addEventListener('popstate', render);
   // Endereços antigos com # (ex.: /#/os/abc) viram endereços limpos
   if (location.hash.startsWith('#/')) history.replaceState(null, '', location.hash.slice(1));
+  // Links do WhatsApp (OS, clientes, painel) abrem a conversa aqui no sistema, com a mensagem pronta.
+  // Ctrl/Cmd+clique continua abrindo o WhatsApp do aparelho.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="https://wa.me/"]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    const u = new URL(a.href);
+    const tel = u.pathname.replace(/\D/g, '');
+    if (!tel) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const texto = u.searchParams.get('text') || '';
+    // Dentro de uma janela (Pix, orçamento, link do cliente): envia direto e a janela continua aberta
+    if (texto && a.closest('.modal')) return enviarWhatsDireto(a, tel, texto);
+    document.querySelectorAll('.modal-back').forEach((m) => m.remove());
+    go(`/whatsapp?tel=${tel}${texto ? `&texto=${encodeURIComponent(texto)}` : ''}`);
+  }, true);
   // Links internos navegam sem recarregar
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="/"]');
@@ -187,6 +214,46 @@ function setupShell() {
 }
 
 let started = false;
+
+async function enviarWhatsDireto(a, tel, texto) {
+  if (a.dataset.enviando) return;
+  a.dataset.enviando = '1';
+  const antes = a.innerHTML;
+  a.classList.add('disabled');
+  a.innerHTML = `${icon('spinner fa-spin')} Enviando…`;
+  try {
+    const id = await W.conversaPorTelefone(tel);
+    await W.enviarTexto(id, texto);
+    a.innerHTML = `${icon('check')} Enviado`;
+    toast('Enviado pelo WhatsApp.', 'ok', { label: 'Abrir conversa', run: () => { document.querySelectorAll('.modal-back').forEach((m) => m.remove()); go(`/whatsapp/${id}`); } });
+    setTimeout(() => { a.innerHTML = antes; a.classList.remove('disabled'); delete a.dataset.enviando; }, 2500);
+  } catch (err) {
+    a.innerHTML = antes; a.classList.remove('disabled'); delete a.dataset.enviando;
+    toast(`${err.message || 'Não enviou.'} Abrindo o WhatsApp do aparelho.`, 'err');
+    window.open(a.href, '_blank', 'noopener');
+  }
+}
+
+// WhatsApp em segundo plano: contador de não lidas no menu e aviso de mensagem nova
+function iniciarWhats() {
+  let timer = null;
+  const contar = () => W.listarConversas().then((l) => W.atualizarNaoLidas(l)).catch(() => {});
+  W.onNaoLidas(() => drawNav());
+  W.conectarTempoReal();
+  contar();
+  W.on('new_message', (p) => {
+    const m = p?.message || p;
+    if (!m || typeof m.ticket_id !== 'number') return;
+    clearTimeout(timer); timer = setTimeout(contar, 800);
+    const t = p.ticket || {};
+    if (m.from_me === 1 || m.from_me === true || m.is_internal_note || W.isGrupo(t) || t.muted) return;
+    const vendo = location.pathname === `/whatsapp/${m.ticket_id}` && !document.hidden;
+    if (vendo) return;
+    const nome = t.contact_name || 'WhatsApp';
+    const txt = String(m.raw_body ?? m.body ?? '').replace(/^\[(.+)\]$/, '$1') || 'Nova mensagem';
+    avisar(`💬 ${nome}`, txt.slice(0, 120), `/whatsapp/${m.ticket_id}`);
+  });
+}
 
 // Soma as leituras do servidor do dia em config/uso (um campo por dia), a cada 5 minutos
 function iniciarUso() {
@@ -222,6 +289,7 @@ async function enter(user) {
     iniciarSyncPortal();
     iniciarUso();
     iniciarRespostas();
+    iniciarWhats();
     // Documentos antigos sem carimbo de data: o administrador carimba uma vez (leitura por diferença)
     if (perfil.admin) setTimeout(async () => {
       if (!DB.DELTA.every((c) => DB.ready(c)) || !DB.DELTA.some((c) => DB.all(c).some((d) => !d.atualizadoEm))) return;

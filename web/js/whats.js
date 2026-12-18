@@ -1,0 +1,150 @@
+// WhatsApp do sistema: o número fica conectado no Morgana (loja "Patrick Fernando").
+// O login do Firebase daqui vira uma sessão do Morgana (POST /api/integracao/sessao), e com ela
+// o sistema usa a API e o tempo real do Morgana: conversas, mensagens, mídias e envio.
+import { auth } from './db.js';
+import { digits } from './ui.js';
+
+export const API = 'https://api.morganapro.com.br';
+const CHAVE = 'pf-whats-sessao';
+const VALIDADE = 11 * 60 * 60 * 1000; // a sessão do Morgana vale 12 h
+
+let sessao = null;
+let pedindo = null;
+
+function lerSalva() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(CHAVE) || 'null');
+    if (s && s.token && s.exp > Date.now() && s.uid === auth.currentUser?.uid) return s;
+  } catch { /* nada salvo */ }
+  return null;
+}
+
+async function abrirSessao(forcar = false) {
+  if (!forcar) { sessao = sessao || lerSalva(); if (sessao) return sessao; }
+  if (pedindo) return pedindo;
+  pedindo = (async () => {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Faça login novamente.');
+    const idToken = await user.getIdToken(forcar);
+    const r = await fetch(`${API}/api/integracao/sessao`, { method: 'POST', headers: { Authorization: `Bearer ${idToken}` } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.token) throw new Error(j.error || 'Não foi possível conectar ao WhatsApp.');
+    sessao = { token: j.token, exp: Date.now() + VALIDADE, uid: user.uid, user: j.user, waState: j.waState };
+    sessionStorage.setItem(CHAVE, JSON.stringify(sessao));
+    return sessao;
+  })();
+  try { return await pedindo; } finally { pedindo = null; }
+}
+
+export async function api(path, { method = 'GET', body, tentar = true } = {}) {
+  const s = await abrirSessao();
+  const r = await fetch(API + path, {
+    method,
+    headers: { Authorization: `Bearer ${s.token}`, Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (r.status === 401 && tentar) {
+    sessao = null; sessionStorage.removeItem(CHAVE);
+    await abrirSessao(true);
+    return api(path, { method, body, tentar: false });
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || `Erro ${r.status}`), { status: r.status });
+  return j;
+}
+
+export const mediaUrl = (u) => (!u ? null : /^(https?:|data:|blob:)/.test(u) ? u : API + (u.startsWith('/') ? u : '/' + u));
+
+// ---------- API ----------
+export const listarConversas = () => api('/api/tickets');
+export const listarMensagens = (id, antesSeq = 0, limite = 50) =>
+  api(`/api/tickets/${id}/messages?limit=${limite}${antesSeq ? `&before_seq=${antesSeq}` : ''}`);
+export const enviarTexto = (id, texto, replyTo) =>
+  api(`/api/tickets/${id}/messages`, { method: 'POST', body: { message_type: 'text', content: texto, reply_to_id: replyTo || undefined } });
+export const enviarArquivo = (id, { kind, dataUrl, mimeType, fileName, caption }) =>
+  api(`/api/tickets/${id}/messages`, { method: 'POST', body: { message_type: kind, media_data: dataUrl, mime_type: mimeType, attachment_name: fileName, content: caption || '' } });
+export const marcarLida = (id) => api(`/api/tickets/${id}`, { method: 'PUT', body: { unread_count: 0 } }).catch(() => {});
+export const estadoWhats = () => api('/api/whatsapp/status').catch(() => null);
+
+/** Abre (ou cria) a conversa com o número e devolve o id dela. */
+export async function conversaPorTelefone(telefone, nome) {
+  let d = digits(telefone);
+  if (d.length === 10 || d.length === 11) d = '55' + d;
+  if (d.length < 12) throw new Error('Telefone inválido.');
+  const r = await api('/api/tickets', { method: 'POST', body: { contact_name: nome || `+${d}`, contact_phone: d } });
+  const id = r.id ?? r.ticket?.id;
+  if (!id) throw new Error('Não foi possível abrir a conversa.');
+  return id;
+}
+
+// ---------- Tempo real (engine.io / socket.io por WebSocket, igual ao Morgana) ----------
+const ouvintes = new Map();
+const ouvintesStatus = new Set();
+let ws = null, querAberto = false, tentativa = 0, timer = null, vigia = null, status = 'fechado';
+
+export function on(evento, fn) {
+  if (!ouvintes.has(evento)) ouvintes.set(evento, new Set());
+  ouvintes.get(evento).add(fn);
+  return () => ouvintes.get(evento)?.delete(fn);
+}
+export function onStatus(fn) { ouvintesStatus.add(fn); fn(status); return () => ouvintesStatus.delete(fn); }
+const setStatus = (s) => { status = s; ouvintesStatus.forEach((f) => f(s)); };
+const emitirLocal = (ev, p) => ouvintes.get(ev)?.forEach((f) => { try { f(p); } catch (e) { console.error(e); } });
+
+function armarVigia(ms = 60000) { clearTimeout(vigia); vigia = setTimeout(() => ws?.close(), ms); }
+
+export async function conectarTempoReal() {
+  if (querAberto) return;
+  querAberto = true;
+  abrir();
+}
+
+async function abrir() {
+  if (!querAberto) return;
+  let s;
+  try { s = await abrirSessao(); } catch { return agendar(); }
+  setStatus(tentativa ? 'reconectando' : 'conectando');
+  const url = new URL('/socket.io/', API);
+  url.protocol = 'wss:';
+  url.searchParams.set('EIO', '4');
+  url.searchParams.set('transport', 'websocket');
+  const sock = new WebSocket(url);
+  ws = sock;
+  armarVigia();
+  sock.onmessage = (e) => {
+    if (ws !== sock) return;
+    armarVigia();
+    const p = String(e.data);
+    if (p[0] === '0') {
+      try { const o = JSON.parse(p.slice(1)); if (o.pingInterval) armarVigia(o.pingInterval + o.pingTimeout + 5000); } catch {}
+      sock.send(`40${JSON.stringify({ token: s.token })}`);
+    } else if (p === '2') sock.send('3');
+    else if (p.startsWith('40')) { tentativa = 0; setStatus('conectado'); emitirLocal('__reconectado'); }
+    else if (p.startsWith('44')) {
+      // Token recusado: abre outra sessão e tenta de novo
+      sessao = null; sessionStorage.removeItem(CHAVE); sock.close();
+    } else if (p.startsWith('42')) {
+      try { const [ev, payload] = JSON.parse(p.slice(2)); emitirLocal(ev, payload); } catch {}
+    }
+  };
+  sock.onclose = () => { if (ws !== sock) return; ws = null; clearTimeout(vigia); agendar(); };
+}
+
+function agendar() {
+  if (!querAberto) return;
+  tentativa += 1;
+  setStatus('reconectando');
+  const base = Math.min(30000, 1000 * 2 ** Math.min(tentativa - 1, 5));
+  clearTimeout(timer);
+  timer = setTimeout(abrir, Math.round(base * (0.75 + Math.random() * 0.5)));
+}
+
+// ---------- Não lidas (para o menu) ----------
+export const naoLidas = { total: 0 };
+const ouvintesNaoLidas = new Set();
+export const onNaoLidas = (fn) => { ouvintesNaoLidas.add(fn); return () => ouvintesNaoLidas.delete(fn); };
+export function atualizarNaoLidas(conversas) {
+  const total = conversas.filter((t) => !t.archived && !t.muted && !isGrupo(t)).reduce((n, t) => n + (Number(t.unread_count) > 0 ? 1 : 0), 0);
+  if (total !== naoLidas.total) { naoLidas.total = total; ouvintesNaoLidas.forEach((f) => f(total)); }
+}
+export const isGrupo = (t) => t.is_group === 1 || t.is_group === true || String(t.wa_chat_id || '').endsWith('@g.us');

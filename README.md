@@ -1,6 +1,6 @@
 # Patrick Fernando Tecnologia — Sistema de gestão
 
-Sistema para assistência técnica: ordens de serviço, clientes, produtos e estoque, serviços, PDV, vendas, financeiro, atendimento (quadro do WhatsApp), relatórios e configurações.
+Sistema para assistência técnica: ordens de serviço, clientes, produtos e estoque, serviços, PDV, vendas, financeiro, WhatsApp (conversas em tempo real), relatórios e configurações.
 
 **No ar:** https://patrickfernando.web.app
 
@@ -36,7 +36,7 @@ Novos acessos são criados em **Configurações → Usuários → Novo** (só ad
 
 ## O que ficou de fora da versão online
 
-- **Conexão direta com o WhatsApp (QR Code / Baileys)**: precisa de um servidor rodando o tempo todo. Online, o atendimento usa o quadro + links `wa.me`, e a OS envia o orçamento pelo WhatsApp com a mensagem pronta.
+- **WhatsApp**: o número fica conectado no Morgana (loja "Patrick Fernando", id 6, Baileys). A tela `/whatsapp` (`web/js/views/whatsapp.js` + `web/js/whats.js`) troca o login do Firebase por uma sessão do Morgana em `POST https://api.morganapro.com.br/api/integracao/sessao` (o Morgana confere o token e se o usuário está ativo em `usuarios`) e usa a API e o tempo real do Morgana. Links `wa.me` do sistema abrem a conversa aqui; dentro de janelas (Pix, orçamento) enviam direto. Ctrl+clique abre o WhatsApp do aparelho.
 - **Sincronização com Google Contatos**: dependia do servidor Flask.
 
 Os dois continuam no código em `legacy/`.
