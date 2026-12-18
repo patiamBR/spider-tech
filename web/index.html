@@ -57,24 +57,23 @@
           <a class="btn btn-vidro btn-lg" href="/minha-conta"><i class="fa-solid fa-magnifying-glass"></i> Acompanhar meu serviço</a>
         </div>
       </div>
-      <div class="wrap palco" aria-hidden="true">
-        <div class="cel">
+      <div class="wrap palco" id="palco" aria-hidden="true">
+        <div class="cel" id="cel">
           <div class="cel-notch"></div>
-          <div class="cel-topo"><img src="/img/spider-logo.svg" alt="" class="inv"><div><small>Acompanhe seu serviço</small><b>OS #1284 · Notebook</b></div></div>
-          <div class="cel-status"><span class="ponto"></span> Em execução <em>Previsão: amanhã</em></div>
-          <ol class="tl">
-            <li class="ok"><b><i class="fa-solid fa-check"></i></b><div>Recebido<small>Fotos da chegada · 6</small></div></li>
-            <li class="ok"><b><i class="fa-solid fa-check"></i></b><div>Orçamento aprovado<small>Troca de tela</small></div></li>
-            <li class="agora"><b></b><div>Em execução<small>Técnico trabalhando</small></div></li>
-            <li><b></b><div>Pronto para retirar<small>Garantia de 90 dias</small></div></li>
+          <div class="cel-topo"><img src="/img/spider-logo.svg" alt="" class="inv"><div><small>Acompanhe seu serviço</small><b>Notebook · troca de tela</b></div></div>
+          <div class="cel-status" id="cel-status"><span class="ponto"></span><span id="st-txt">Recebido</span></div>
+          <div class="cel-barra"><span id="cel-prog"></span></div>
+          <ol class="tl" id="tl">
+            <li><b><i class="fa-solid fa-check"></i></b><div>Recebido<small>Fotos da chegada</small></div></li>
+            <li><b><i class="fa-solid fa-check"></i></b><div>Orçamento aprovado<small>Você aprovou pelo WhatsApp</small></div></li>
+            <li><b><i class="fa-solid fa-check"></i></b><div>Em execução<small>Técnico trabalhando</small></div></li>
+            <li><b><i class="fa-solid fa-check"></i></b><div>Pronto para retirar<small>Garantia de 90 dias</small></div></li>
           </ol>
+          <div class="fotos" id="fotos"><i class="fa-solid fa-image"></i><i class="fa-solid fa-image"></i><i class="fa-solid fa-image"></i><span>+3</span></div>
         </div>
-        <div class="chat">
-          <div class="chat-cab"><i class="fa-brands fa-whatsapp"></i><div><b>Patrick Fernando Tecnologia</b><small>online</small></div></div>
-          <div class="msg m1">Recebemos seu notebook! <i class="fa-solid fa-camera"></i> Acompanhe por aqui: <u>patrickfernando.web.app/c/…</u><time>09:12</time></div>
-          <div class="msg m2">Orçamento pronto: troca de tela. Posso seguir?<time>14:30</time></div>
-          <div class="msg eu m3">Pode sim! <i class="fa-solid fa-thumbs-up"></i><time>14:32</time></div>
-          <div class="msg m4">Seu notebook está pronto para retirar <i class="fa-solid fa-circle-check"></i><time>10:05</time></div>
+        <div class="chat" id="chat">
+          <div class="chat-cab"><i class="fa-brands fa-whatsapp"></i><div><b>Patrick Fernando Tecnologia</b><small id="chat-st">online</small></div></div>
+          <div class="chat-corpo" id="chat-corpo"></div>
         </div>
       </div>
     </section>
@@ -238,6 +237,63 @@
     addEventListener('scroll', rolar, {passive:true}); rolar();
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vis'); io.unobserve(e.target); } }), {threshold:.15});
     document.querySelectorAll('.rv').forEach(el => io.observe(el));
+    // Cena do topo: conversa no WhatsApp e acompanhamento andando juntos
+    (() => {
+      const corpo = document.getElementById('chat-corpo'), chatSt = document.getElementById('chat-st');
+      const itens = [...document.querySelectorAll('#tl li')], st = document.getElementById('cel-status'), stTxt = document.getElementById('st-txt');
+      const prog = document.getElementById('cel-prog'), fotos = document.getElementById('fotos');
+      const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const ESTADOS = ['Recebido', 'Orçamento aprovado', 'Em execução', 'Pronto para retirar'];
+      const etapa = n => {
+        itens.forEach((li, i) => { li.className = i < n ? 'ok' : i === n ? 'agora' : ''; });
+        stTxt.textContent = ESTADOS[Math.min(n, 3)];
+        st.classList.toggle('pronto', n >= 3);
+        prog.style.width = [12, 40, 70, 100][Math.min(n, 3)] + '%';
+        if (n >= 3) itens[3].className = 'ok';
+      };
+      const msg = (html, eu) => { const d = document.createElement('div'); d.className = 'msg' + (eu ? ' eu' : ''); d.innerHTML = html; corpo.appendChild(d); };
+      const ROTEIRO = [
+        [() => { etapa(0); fotos.classList.add('vis'); }, 900],
+        [{ t: 'Olá! Recebemos seu notebook <i class="fa-solid fa-camera"></i> Tiramos 6 fotos da chegada. Acompanhe tudo pelo link: <u>patrickfernando.web.app</u>' }, 2200],
+        [{ t: 'Orçamento pronto: <b>troca de tela</b>. Podemos seguir?' }, 1700],
+        [{ t: 'Pode sim! <i class="fa-solid fa-thumbs-up"></i>', eu: 1 }, 900],
+        [() => etapa(1), 1300],
+        [() => etapa(2), 2200],
+        [{ t: 'Prontinho! Seu notebook está pronto para retirar <i class="fa-solid fa-circle-check"></i>' }, 600],
+        [() => etapa(3), 4200],
+      ];
+      if (quieto) {
+        etapa(3); fotos.classList.add('vis');
+        ROTEIRO.forEach(([p]) => { if (p.t) msg(p.t, p.eu); });
+        return;
+      }
+      const espera = ms => new Promise(r => setTimeout(r, ms));
+      (async function rodar() {
+        for (;;) {
+          corpo.innerHTML = ''; fotos.classList.remove('vis'); etapa(-1); stTxt.textContent = 'Aguardando'; prog.style.width = '0';
+          await espera(700);
+          for (const [p, ms] of ROTEIRO) {
+            if (typeof p === 'function') p();
+            else if (p.eu) { msg(p.t, true); }
+            else {
+              chatSt.textContent = 'digitando…';
+              const dig = document.createElement('div'); dig.className = 'msg digitando'; dig.innerHTML = '<span></span><span></span><span></span>'; corpo.appendChild(dig);
+              await espera(1100); dig.remove(); chatSt.textContent = 'online'; msg(p.t);
+            }
+            await espera(ms);
+          }
+          document.getElementById('palco').classList.add('saindo'); await espera(600);
+          document.getElementById('palco').classList.remove('saindo');
+        }
+      })();
+      // inclinação 3D seguindo o mouse
+      const cel = document.getElementById('cel'), chat = document.getElementById('chat');
+      if (matchMedia('(hover: hover)').matches) addEventListener('mousemove', e => {
+        const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5;
+        cel.style.transform = `perspective(900px) rotateY(${x * 14}deg) rotateX(${-y * 10}deg)`;
+        chat.style.transform = `perspective(900px) rotateY(${x * 8}deg) rotateX(${-y * 6}deg) translateZ(0)`;
+      }, { passive: true });
+    })();
     const WA = '5567996651458';
     document.querySelectorAll('[data-aparelho]').forEach(a => a.addEventListener('click', () => {
       const r = document.querySelector(`input[name=ap][value="${a.dataset.aparelho}"]`); if (r) r.checked = true;
