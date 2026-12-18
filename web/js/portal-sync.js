@@ -36,7 +36,7 @@ function resumo(clienteId) {
     // Horários marcados na loja (do último mês em diante); o cliente vê e pode pedir outro
     agenda: DB.all('agendamentos').filter((a) => a.clienteId === clienteId && a.data >= new Date(Date.now() - 30 * 864e5).toLocaleDateString('sv-SE'))
       .sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora)).slice(-20)
-      .map((a) => ({ data: a.data, hora: a.hora, tipo: a.tipo || '', status: a.status, equipamento: a.equipamento || '' })),
+      .map((a) => ({ data: a.data, hora: a.hora, tipo: a.tipo || '', status: a.status, equipamento: a.equipamento || '', osId: a.osId || '', osNumero: a.osNumero || null })),
     compras: DB.all('vendas').filter((v) => v.clienteId === clienteId).sort((a, b) => (b.numero || 0) - (a.numero || 0)).slice(0, 30)
       .map((v) => ({ numero: v.numero, data: v.data || '', forma: v.forma_pagamento || '', total: v.total || 0, itens: (v.itens || []).map((i) => ({ nome: i.nome, qtd: i.qtd })) })),
     os: oss.map((o) => ({

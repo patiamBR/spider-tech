@@ -36,9 +36,9 @@ function erro(msg) {
   main.innerHTML = `<div class="card p-empty"><i class="fa-solid fa-link-slash"></i><h2>Link não encontrado</h2><p>${esc(msg)}</p></div>`;
 }
 
-function addDias(d, n) { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); }
 
-function cardOS(o, emp, aberta) {
+function cardOS(o, emp, aberta, agenda = []) {
+  const visita = agenda.filter((a) => a.data >= hojeISO() && ['Solicitado', 'Agendado', 'Confirmado'].includes(a.status) && (a.osId === o.id || a.osNumero === o.numero))[0];
   const passo = PASSO[o.status] ?? 1;
   const itens = o.itens || [];
   const garantiaAte = o.conclusao && o.garantia_dias ? addDias(o.conclusao, o.garantia_dias) : '';
@@ -57,6 +57,7 @@ function cardOS(o, emp, aberta) {
       <ol class="p-steps">${ETAPAS.map(([n, ic], i) => `<li class="${i < passo ? 'done' : i === passo ? 'now' : ''}"><span><i class="fa-solid fa-${i < passo ? 'check' : ic}"></i></span><small>${n}</small></li>`).join('')}</ol>
       ${passo <= 2 && emp.taxa > 0 ? `<div class="p-info"><i class="fa-solid fa-circle-info"></i><span>A análise e o orçamento custam <strong>${money(emp.taxa)}</strong>, cobrados só se você não aprovar o serviço.</span></div>` : ''}
       ${o.previsao && passo < 4 ? `<div class="p-info"><i class="fa-regular fa-calendar"></i> Previsão de entrega: <strong>${fmtDate(o.previsao)}</strong></div>` : ''}
+      ${visita ? `<div class="p-info ok"><i class="fa-regular fa-calendar-check"></i> Visita agendada: <strong>${esc(fmtDataLonga(visita.data))} às ${esc(visita.hora)}</strong>${visita.status === 'Solicitado' ? ' (aguardando confirmação)' : ''}</div>` : ''}
       ${garantiaAte ? `<div class="p-info ${naGarantia ? 'ok' : ''}"><i class="fa-solid fa-shield-halved"></i> ${naGarantia ? 'Em garantia até' : 'Garantia encerrada em'} <strong>${fmtDate(garantiaAte)}</strong></div>` : ''}
       <div class="p-sec"><h4>Defeito informado</h4><p>${esc(o.defeito || '—')}</p></div>
       ${o.checklist?.itens?.length ? `<div class="p-sec"><h4>Testes realizados</h4><ul class="p-ck">${o.checklist.itens.map((i) => `<li class="${i.v === 'ok' ? 'ok' : 'df'}"><i class="fa-solid fa-${i.v === 'ok' ? 'circle-check' : 'circle-xmark'}"></i>${esc(i.n)}<small>${i.v === 'ok' ? 'OK' : 'Defeito'}</small></li>`).join('')}</ul></div>` : ''}
@@ -97,8 +98,8 @@ export function render(d) {
     <section class="p-hero"><h1>Olá${d.cliente ? ', ' + esc(d.cliente) : ''}!</h1>
       <p>${abertas.length ? `Você tem <strong>${abertas.length}</strong> ${abertas.length > 1 ? 'serviços em andamento' : 'serviço em andamento'}. Esta página se atualiza sozinha.` : 'Nenhum serviço em andamento no momento.'}</p></section>
     ${htmlAgenda(d)}
-    ${abertas.map((o, i) => cardOS(o, emp, i === 0)).join('')}
-    ${fechadas.length ? `<h3 class="p-grupo">Serviços anteriores</h3>${fechadas.map((o) => cardOS(o, emp, false)).join('')}` : ''}
+    ${abertas.map((o, i) => cardOS(o, emp, i === 0, d.agenda || [])).join('')}
+    ${fechadas.length ? `<h3 class="p-grupo">Serviços anteriores</h3>${fechadas.map((o) => cardOS(o, emp, false, d.agenda || [])).join('')}` : ''}
     ${!oss.length ? `<div class="card p-empty"><i class="fa-solid fa-clipboard-check"></i><p>Assim que você deixar um equipamento conosco, ele aparece aqui.</p></div>` : ''}
     ${(d.compras || []).length ? `<h3 class="p-grupo">Suas compras</h3><div class="card p-compras">${d.compras.map((v) => `<div class="p-compra"><div><strong>Pedido #${v.numero}</strong><small>${fmtDate(v.data)} · ${esc(v.forma || '')}</small><span>${(v.itens || []).map((i) => `${i.qtd}× ${esc(i.nome)}`).join(', ')}</span></div><b class="mono">${money(v.total)}</b></div>`).join('')}</div>` : ''}
     ${!window.__modoConta && token ? `<a class="card p-conta" href="/minha-conta?t=${encodeURIComponent(token)}"><i class="fa-solid fa-user-plus"></i><div><strong>Crie sua conta</strong><span>Acompanhe todos os seus serviços e compras em um só lugar, com login e senha.</span></div><i class="fa-solid fa-chevron-right"></i></a>` : ''}`;
