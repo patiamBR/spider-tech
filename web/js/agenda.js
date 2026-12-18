@@ -64,6 +64,12 @@ export const horariosLivres = (data, duracao, ignorarId) => horarios(cfgAgenda()
 export { expediente };
 
 // ---------- mensagens ----------
+/** Visita técnica é na casa do cliente: usa o endereço do cadastro dele. */
+function enderecoCliente(a) {
+  const c = a.clienteId ? DB.get('clientes', a.clienteId) : null;
+  if (!c) return a.endereco || 'endereço a combinar';
+  return [c.rua && `${c.rua}${c.numero ? ', ' + c.numero : ''}`, c.complemento, c.bairro, c.cidade].filter(Boolean).join(' — ') || 'endereço a combinar';
+}
 async function variaveis(a) {
   const emp = { ...(DB.get('config', 'empresa') || {}), ...(state.empresa || {}) };
   let link = '';
@@ -72,7 +78,7 @@ async function variaveis(a) {
     nome: String(a.clienteNome || '').trim().split(/\s+/)[0] || '',
     data: fmtDataCurta(a.data), dia: DIAS_SEMANA[new Date(a.data + 'T12:00:00').getDay()].toLowerCase().replace(/^./, (c) => c.toUpperCase()),
     hora: a.hora, tipo: a.tipo || 'atendimento', empresa: emp.nome_fantasia || 'Patrick Fernando Tecnologia',
-    endereco: [emp.endereco, emp.cidade].filter(Boolean).join(' — '), link,
+    endereco: /visita/i.test(a.tipo || '') ? enderecoCliente(a) : [emp.endereco, emp.cidade].filter(Boolean).join(' — '), link,
   };
 }
 export async function textoMensagem(a, tipo) { return preencherAgenda(msgsAgenda()[tipo], await variaveis(a)); }
