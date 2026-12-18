@@ -78,6 +78,28 @@ export const reagir = (msgId, emoji) => api(`/api/messages/${msgId}/react`, { me
 export const apagarMensagem = (msgId, mode = 'everyone') => api(`/api/messages/${msgId}?mode=${mode}`, { method: 'DELETE', body: { mode } });
 export const buscarMensagens = (q) => api(`/api/messages/search?q=${encodeURIComponent(q)}&limit=40`);
 export const novoQr = () => api('/api/whatsapp/new-qr', { method: 'POST' });
+export const reiniciarWhats = () => api('/api/whatsapp/restart', { method: 'POST' });
+export const desconectarWhats = () => api('/api/whatsapp/logout', { method: 'POST' });
+export const sincronizarConversas = () => api('/api/whatsapp/sync-now', { method: 'POST' });
+export const sincronizarContatos = () => api('/api/whatsapp/contacts/sync', { method: 'POST' });
+export const codigoPareamento = (phone) => api('/api/whatsapp/pairing-code', { method: 'POST', body: { phone } });
+
+// Resumo do estado para mostrar na tela: rótulo, cor e número conectado
+export function resumoEstado(s) {
+  const st = String(s?.status || s?.state || '').toUpperCase();
+  const tel = digits(s?.info?.phone || s?.info?.wuid || s?.phone || s?.info?.me?.id || '').slice(0, 13);
+  const ok = st === 'CONNECTED' || st === 'OPEN';
+  const rotulo = !s ? 'Sem resposta do servidor' : ok ? 'Conectado' : st === 'CONNECTING' ? 'Conectando…' : /QR/.test(st) ? 'Aguardando leitura do QR Code' : 'Desconectado';
+  return { st, ok, tel, rotulo, cor: ok ? 'ok' : !s || st === 'CONNECTING' || /QR/.test(st) ? 'warn' : 'err' };
+}
+
+// Avisa quem estiver ouvindo quando o estado muda (tela do WhatsApp, Configurações)
+let ultimoEstado = null;
+const ouvintesEstado = new Set();
+export const estadoAtual = () => ultimoEstado;
+export function onEstado(fn) { ouvintesEstado.add(fn); if (ultimoEstado) fn(ultimoEstado); return () => ouvintesEstado.delete(fn); }
+export function publicarEstado(s) { if (!s) return; ultimoEstado = s; ouvintesEstado.forEach((f) => f(s)); }
+export async function atualizarEstado() { const s = await estadoWhats(); publicarEstado(s); return s; }
 export const estadoWhats = () => api('/api/whatsapp/status').catch(() => null);
 
 /** Abre (ou cria) a conversa com o número e devolve o id dela. */
@@ -162,3 +184,6 @@ export function atualizarNaoLidas(conversas) {
   if (total !== naoLidas.total) { naoLidas.total = total; ouvintesNaoLidas.forEach((f) => f(total)); }
 }
 export const isGrupo = (t) => t.is_group === 1 || t.is_group === true || String(t.wa_chat_id || '').endsWith('@g.us');
+
+// Estado da conexão chega também pelo tempo real
+on('wa_status', (p) => { if (p && typeof p === 'object') publicarEstado({ ...(ultimoEstado || {}), ...p, info: p.info || ultimoEstado?.info }); });

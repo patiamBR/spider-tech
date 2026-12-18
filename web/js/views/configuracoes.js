@@ -4,6 +4,8 @@ import { state, isAdmin } from '../state.js';
 import { pixPayload, validarChave, normalizarChave } from '../pix.js';
 import { qrPNG } from '../qr.js';
 import { MODELOS_PADRAO, AVISOS_PADRAO, VARIAVEIS } from '../whats-modelos.js';
+import * as W from '../whats.js';
+import { abrirConexao, seloEstado } from './whats-conexao.js';
 
 const CAMPOS_EMPRESA = [
   { name: 'nome_fantasia', label: 'Nome fantasia', required: true },
@@ -90,7 +92,7 @@ function novoUsuario() {
 }
 
 // WhatsApp: assinatura, mensagens prontas e avisos automáticos de status (config/whatsapp)
-function configurarWhats() {
+export function configurarWhats() {
   const cfg = DB.get('config', 'whatsapp') || {};
   let lista = (Array.isArray(cfg.modelos) && cfg.modelos.length ? cfg.modelos : MODELOS_PADRAO).map((x) => ({ ...x }));
   const avisos = { ...AVISOS_PADRAO, ...(cfg.avisos || {}) };
@@ -159,8 +161,8 @@ export default {
               <div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" ${isAdmin() ? '' : 'disabled title="Somente administradores"'}>${icon('check')} Salvar Pix</button></div>
             </form></div>
           <div class="card"><div class="card-head"><h3><i class="fa-brands fa-whatsapp"></i> WhatsApp</h3></div><div class="card-body">
-            <p class="muted" style="margin-top:0">Mensagens prontas, avisos automáticos quando a OS muda de status e assinatura das mensagens.</p>
-            <button class="btn btn-block" id="cfgWhats">${icon('sliders')} Configurar</button></div></div>
+            <div id="cfgWaSelo" class="wa-cfg-selo">${seloEstado(W.estadoAtual())}</div>
+            <div class="wa-cx-botoes"><button class="btn btn-sm" id="cfgWaCx">${icon('qrcode')} Conexão e número</button><button class="btn btn-sm" id="cfgWhats">${icon('bolt')} Mensagens e avisos</button></div></div></div>
           <div class="card"><div class="card-head"><h3>${icon('users-gear')} Usuários</h3>${isAdmin() ? `<button class="btn btn-sm" id="novoU">${icon('plus')} Novo</button>` : ''}</div><div id="usuarios"></div></div>
           <div class="card"><div class="card-head"><h3>${icon('database')} Backup</h3></div><div class="card-body">
             <p class="muted" style="margin-top:0">Uma cópia completa (com fotos) é feita sozinha todo dia de madrugada e guardada por 30 dias fora do Firebase. Aqui você baixa na hora os dados (clientes, OS, vendas, financeiro…) em um arquivo JSON.</p>
@@ -196,6 +198,10 @@ export default {
     el.querySelector('#usuarios').onclick = (ev) => { const b = ev.target.closest('[data-edit]'); if (b) editarUsuario(DB.get('usuarios', b.dataset.edit)); };
     el.querySelector('#conta').onclick = abrirMinhaConta;
     el.querySelector('#cfgWhats').onclick = configurarWhats;
+    el.querySelector('#cfgWaCx').onclick = abrirConexao;
+    const raiz = el;
+    const pararEstado = W.onEstado((st) => { const b = raiz.querySelector('#cfgWaSelo'); if (b && document.body.contains(b)) b.innerHTML = seloEstado(st); else pararEstado(); });
+    W.atualizarEstado();
     el.querySelector('#backup').onclick = () => {
       const dados = Object.fromEntries(DB.COLS.map((c) => [c, DB.all(c)]));
       const a = document.createElement('a');

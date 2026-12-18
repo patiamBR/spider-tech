@@ -9,6 +9,7 @@ import { OS_ABERTAS, statusBadge, state } from '../state.js';
 import { totaisOS } from './os.js';
 import { enviarPDFNoWhats } from './imprimir.js';
 import * as M from '../whats-modelos.js';
+import { abrirConexao, seloEstado } from './whats-conexao.js';
 
 let el = null;
 let conversas = [];
@@ -856,59 +857,29 @@ function ligarTempoReal() {
   offs.push(W.on('ticket_deleted', (p) => { conversas = conversas.filter((t) => t.id !== p?.id); desenharLista(); }));
   offs.push(W.on('tickets_synced', recarregarLista));
   offs.push(W.on('__reconectado', () => { recarregarLista(); if (abertaId) W.listarMensagens(abertaId, 0, 30).then((l) => { juntar(l); desenharMensagens(); }).catch(() => {}); }));
-  offs.push(W.onStatus((s) => {
-    const b = el?.querySelector('#waRT');
-    if (b) { b.className = `wa-rt ${s}`; b.title = s === 'conectado' ? 'Recebendo em tempo real' : 'Reconectando…'; }
-  }));
-  offs.push(W.on('wa_status', (p) => mostrarEstado(p)));
+  offs.push(W.onStatus((s) => { tempoReal = s; mostrarEstado(W.estadoAtual()); }));
+  offs.push(W.onEstado((s) => mostrarEstado(s)));
+  // Confere a conexão de tempos em tempos (o número pode cair sem aviso)
+  const vigiaEstado = setInterval(() => { if (!document.hidden) W.atualizarEstado(); }, 60000);
+  offs.push(() => clearInterval(vigiaEstado));
   const vis = () => { if (!document.hidden) marcarLidaSePreciso(); };
   document.addEventListener('visibilitychange', vis);
   offs.push(() => document.removeEventListener('visibilitychange', vis));
 }
 
+let tempoReal = 'conectando';
 function mostrarEstado(p) {
+  const selo = el?.querySelector('#waConexao');
+  if (selo) {
+    selo.innerHTML = p ? seloEstado(p) : `<span class="wa-selo warn"><i></i><b>Consultando…</b></span>`;
+    if (tempoReal !== 'conectado') selo.insertAdjacentHTML('beforeend', `<small class="wa-selo-rt">${icon('arrows-rotate')} reconectando ao servidor</small>`);
+  }
   const b = el?.querySelector('#waEstado');
   if (!b || !p) return;
-  const st = String(p.status || p.state || '').toUpperCase();
-  const ok = st === 'CONNECTED' || st === 'OPEN';
-  b.classList.toggle('hidden', ok || !st);
-  b.innerHTML = ok ? '' : `<span>${icon('triangle-exclamation')} O WhatsApp da loja está desconectado.</span><button class="btn btn-sm" id="waConectar">${icon('qrcode')} Conectar</button>`;
-  b.querySelector('#waConectar')?.addEventListener('click', conectarWhats);
-}
-
-// Lê o QR Code aqui mesmo (atualiza sozinho até conectar)
-function conectarWhats() {
-  const m = modal({
-    title: 'Conectar o WhatsApp da loja',
-    body: `<div class="wa-qr" id="qrBox">${icon('spinner fa-spin')} Buscando o QR Code…</div>
-      <ol class="muted wa-qr-passos"><li>No celular da loja, abra o WhatsApp.</li><li>Toque em <b>⋮ › Aparelhos conectados › Conectar um aparelho</b>.</li><li>Aponte a câmera para o código.</li></ol>`,
-    foot: `<button class="btn" id="qrNovo">${icon('rotate')} Gerar outro código</button><button class="btn btn-primary" data-close>Fechar</button>`,
-  });
-  const box = m.el.querySelector('#qrBox');
-  let timer = null;
-  const ver = async () => {
-    if (!document.body.contains(m.el)) return;
-    const s2 = await W.estadoWhats();
-    if (!document.body.contains(m.el)) return;
-    const st = String(s2?.status || s2?.state || '').toUpperCase();
-    if (st === 'CONNECTED' || st === 'OPEN') {
-      box.innerHTML = `<div class="wa-qr-ok">${icon('circle-check')} Conectado!</div>`;
-      mostrarEstado(s2); recarregarLista();
-      setTimeout(m.close, 1500);
-      return;
-    }
-    const qr = typeof s2?.qr === 'string' && s2.qr.startsWith('data:image') ? s2.qr : null;
-    box.innerHTML = qr ? `<img src="${qr}" alt="QR Code do WhatsApp">` : `${icon('spinner fa-spin')} Aguardando o código${st ? ` (${esc(st.toLowerCase())})` : ''}…`;
-    timer = setTimeout(ver, 4000);
-  };
-  ver();
-  const novo = m.el.querySelector('#qrNovo');
-  novo.onclick = async () => {
-    novo.disabled = true;
-    try { await W.novoQr(); clearTimeout(timer); box.innerHTML = `${icon('spinner fa-spin')} Gerando…`; setTimeout(ver, 1500); }
-    catch (e) { toast(e.message || 'Não foi possível gerar outro código.', 'err'); }
-    setTimeout(() => (novo.disabled = false), 5000);
-  };
+  const r = W.resumoEstado(p);
+  b.classList.toggle('hidden', r.ok);
+  b.innerHTML = r.ok ? '' : `<span>${icon('triangle-exclamation')} WhatsApp da loja ${esc(r.rotulo.toLowerCase())}. Sem conexão não chegam nem saem mensagens.</span><button class="btn btn-sm" id="waConectar">${icon('qrcode')} Conectar</button>`;
+  b.querySelector('#waConectar')?.addEventListener('click', abrirConexao);
 }
 
 // Abre a conversa pedida por outra tela: /whatsapp?tel=...&texto=...&nome=...
@@ -939,9 +910,10 @@ export default {
     el.innerHTML = `<div class="wa">
       <aside class="wa-lado">
         <div class="wa-lado-topo">
-          <h1>${icon('comments')} WhatsApp <span id="waRT" class="wa-rt" title="Conectando…"></span></h1>
-          <button class="icon-btn" id="waNovo" title="Nova conversa">${icon('pen-to-square')}</button>
+          <h1>${icon('comments')} WhatsApp</h1>
+          <div><button class="icon-btn" id="waNovo" title="Nova conversa">${icon('pen-to-square')}</button><button class="icon-btn" id="waCfg" title="Configurações do WhatsApp">${icon('gear')}</button></div>
         </div>
+        <button class="wa-conexao" id="waConexao" title="Conexão do WhatsApp da loja"></button>
         <div class="search-global wa-busca"><i class="fa-solid fa-magnifying-glass"></i><input id="waBusca" placeholder="Buscar conversa ou número" value="${esc(busca)}"></div>
         <nav class="wa-abas">
           <button data-aba="conversas">Conversas</button>
@@ -961,6 +933,8 @@ export default {
     el.querySelectorAll('[data-aba]').forEach((b) => (b.onclick = () => { aba = b.dataset.aba; marcarAba(); desenharLista(); }));
     el.querySelector('#waBusca').oninput = (ev) => { busca = ev.target.value; desenharLista(); buscarNasMensagens(); };
     el.querySelector('#waNovo').onclick = novaConversa;
+    el.querySelector('#waCfg').onclick = abrirConexao;
+    el.querySelector('#waConexao').onclick = abrirConexao;
     el.querySelector('#waLista').onclick = (ev) => { const b = ev.target.closest('[data-t]'); if (b) go(`/whatsapp/${b.dataset.t}`); };
     el.querySelector('#waLista').oncontextmenu = (ev) => {
       const b = ev.target.closest('[data-t]:not(.wa-achada)');
@@ -974,7 +948,8 @@ export default {
     desenharLista();
     ligarTempoReal();
     W.conectarTempoReal();
-    W.estadoWhats().then(mostrarEstado);
+    mostrarEstado(W.estadoAtual());
+    W.atualizarEstado();
     abertaId = null;
     await carregarConversas();
     if (await abrirPorParametros()) return;
