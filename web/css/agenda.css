@@ -111,6 +111,29 @@ button.list-row:hover { background: var(--surface-2); }
 .wa-f-ag small { color: var(--muted); font-size: 12px; }
 .wa-ag-prox { color: #1fa855; }
 
+/* Mês */
+.ag-mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(112px, auto); }
+.ag-mes-h { padding: 8px; text-align: center; font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+.ag-mes-d { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ag-mes-d:nth-child(7n) { border-right: 0; }
+.ag-mes-d[data-mes-novo] { cursor: copy; }
+.ag-mes-d[data-mes-novo]:hover { background: rgba(0, 0, 0, .025); }
+.ag-mes-d.fechado { background: rgba(0, 0, 0, .03); }
+.ag-mes-d.fora { opacity: .4; }
+.ag-mes-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+.ag-mes-n { border: 0; background: none; font: inherit; font-weight: 700; font-size: 13px; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; color: var(--text); }
+.ag-mes-n:hover { background: var(--line); }
+.ag-mes-d.hoje .ag-mes-n { background: var(--brand); color: #fff; }
+.ag-mes-q { font-size: 11px; font-weight: 700; color: var(--muted); }
+.ag-pill { display: block; width: 100%; text-align: left; border: 0; border-left: 3px solid var(--info); background: rgba(59, 130, 246, .09); border-radius: 6px; padding: 3px 6px; font: inherit; font-size: 12px; color: var(--text); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-pill:hover { filter: brightness(.95); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+.ag-pill b { font-weight: 700; }
+.ag-pill.st-solicitado { border-left-color: #7c3aed; background: rgba(124, 58, 237, .1); }
+.ag-pill.st-confirmado { border-left-color: #1fa855; background: rgba(31, 168, 85, .1); }
+.ag-pill.st-atendido { border-left-color: var(--muted); background: rgba(0, 0, 0, .05); opacity: .75; }
+.ag-pill.st-faltou { border-left-color: var(--err); background: rgba(220, 38, 38, .08); opacity: .8; }
+.ag-mes-d.passou .ag-pill { opacity: .7; }
+
 @media (max-width: 860px) {
   .ag-semana { grid-template-columns: 1fr; }
   .ag-col { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -119,4 +142,8 @@ button.list-row:hover { background: var(--surface-2); }
   .ag-dia { max-height: none; }
   .ag-card .ag-st .badge { font-size: 10.5px; }
   .ag-pedidos .list-row .btn { flex: 1; }
+  .ag-mes { grid-auto-rows: minmax(64px, auto); }
+  .ag-mes-d { padding: 3px; }
+  .ag-pill { font-size: 10.5px; padding: 2px 4px; }
+  .ag-pill b { display: none; }
 }

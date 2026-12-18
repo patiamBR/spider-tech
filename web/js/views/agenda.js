@@ -13,7 +13,7 @@ import {
 } from '../agenda-calc.js';
 
 let el = null;
-let st = { data: hojeISO(), modo: matchMedia('(max-width: 860px)').matches ? 'dia' : 'semana', filtro: 'ativos', q: '' };
+let st = { data: hojeISO(), modo: matchMedia('(max-width: 860px)').matches ? 'dia' : 'mes', filtro: 'ativos', q: '' };
 let timerAgora = null;
 
 export const badgeAg = (s) => badge(s, (A.STATUS_AG.find(([n]) => n === s) || [0, 'gray'])[1]);
@@ -39,7 +39,9 @@ function draw() {
   const hoje = hojeISO();
   const doHoje = A.doDia(hoje);
   const stat = (f) => doHoje.filter(f).length;
-  const titulo = st.modo === 'semana'
+  const titulo = st.modo === 'mes'
+    ? (() => { const t = new Date(st.data.slice(0, 7) + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); })()
+    : st.modo === 'semana'
     ? (() => { const s = segunda(st.data); return `${fmtDataCurta(s)} a ${fmtDataCurta(addDias(s, 6))}`; })()
     : st.modo === 'dia' ? fmtDataLonga(st.data) : 'Próximos agendamentos';
   el.innerHTML = `
@@ -70,9 +72,9 @@ function draw() {
           <label class="ag-data" title="Escolher data">${icon('calendar')}<input type="date" id="agData" value="${st.data}"></label>` : ''}
         <h3>${esc(titulo)}</h3>
       </div>
-      <div class="seg">${[['dia', 'Dia'], ['semana', 'Semana'], ['lista', 'Lista']].map(([k, t]) => `<button class="${st.modo === k ? 'on' : ''}" data-modo="${k}">${t}</button>`).join('')}</div>
+      <div class="seg">${[['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['lista', 'Lista']].map(([k, t]) => `<button class="${st.modo === k ? 'on' : ''}" data-modo="${k}">${t}</button>`).join('')}</div>
     </div>
-    <div id="agCorpo">${st.modo === 'dia' ? htmlDia(cfg) : st.modo === 'semana' ? htmlSemana(cfg) : htmlLista()}</div>
+    <div id="agCorpo">${st.modo === 'dia' ? htmlDia(cfg) : st.modo === 'semana' ? htmlSemana(cfg) : st.modo === 'mes' ? htmlMes(cfg) : htmlLista()}</div>
   </div>`;
   ligar();
   if (st.modo === 'dia' && st.data === hoje) marcarAgora();
@@ -125,6 +127,30 @@ function htmlSemana(cfg) {
   }).join('')}</div>`;
 }
 
+const addMes = (d, n) => { const [a, m] = d.split('-').map(Number); const x = new Date(a, m - 1 + n, 1); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-01`; };
+
+// Mês em grade de calendário: cada dia cresce para caber todos os agendamentos
+function htmlMes(cfg) {
+  const mes = st.data.slice(0, 7);
+  const ini = segunda(mes + '-01');
+  const hoje = hojeISO();
+  const ultimo = addDias(addMes(st.data, 1), -1);
+  const semanas = Math.ceil((((diaSemana(mes + '-01') + 6) % 7) + Number(ultimo.slice(8))) / 7);
+  const cab = [1, 2, 3, 4, 5, 6, 0].map((i) => `<div class="ag-mes-h">${DIAS_CURTOS[i]}</div>`).join('');
+  const dias = [];
+  for (let i = 0; i < semanas * 7; i++) {
+    const d = addDias(ini, i);
+    const fora = d.slice(0, 7) !== mes;
+    const e = A.expediente(cfg, d);
+    const l = A.doDia(d).filter((a) => a.status !== 'Cancelado').sort((a, b) => toMin(a.hora) - toMin(b.hora));
+    dias.push(`<div class="ag-mes-d ${fora ? 'fora' : ''} ${d === hoje ? 'hoje' : ''} ${e.aberto ? '' : 'fechado'} ${d < hoje ? 'passou' : ''}" ${e.aberto && d >= hoje ? `data-mes-novo="${d}" title="Clique num espaço vazio para agendar"` : ''}>
+      <div class="ag-mes-top"><button class="ag-mes-n" data-dia="${d}" title="Abrir o dia">${Number(d.slice(8))}</button>${l.length ? `<span class="ag-mes-q">${l.length}</span>` : ''}</div>
+      ${l.map((a) => `<button class="ag-pill st-${norm(a.status)}" data-ag="${esc(a.id)}" title="${esc(`${a.hora} · ${a.clienteNome || ''} · ${a.tipo || ''} · ${a.status}`)}"><b>${esc(a.hora)}</b> ${esc(a.clienteNome || 'Sem nome')}</button>`).join('')}
+    </div>`);
+  }
+  return `<div class="ag-mes">${cab}${dias.join('')}</div>`;
+}
+
 function htmlLista() {
   const q = norm(st.q.trim());
   const hoje = hojeISO();
@@ -174,7 +200,7 @@ function ligar() {
     if (b('[data-modo]')) { st.modo = b('[data-modo]').dataset.modo; draw(); return; }
     if (b('[data-ir]')) {
       const v = b('[data-ir]').dataset.ir;
-      st.data = v === 'hoje' ? hojeISO() : addDias(st.data, Number(v) * (st.modo === 'semana' ? 7 : 1));
+      st.data = v === 'hoje' ? hojeISO() : st.modo === 'mes' ? addMes(st.data, Number(v)) : addDias(st.data, Number(v) * (st.modo === 'semana' ? 7 : 1));
       draw(); return;
     }
     if (b('[data-dia]')) { st.data = b('[data-dia]').dataset.dia; st.modo = 'dia'; draw(); return; }
@@ -197,7 +223,9 @@ function ligar() {
       return;
     }
     const c = b('[data-ag]');
-    if (c) abrirAgendamento(DB.get('agendamentos', c.dataset.ag));
+    if (c) { abrirAgendamento(DB.get('agendamentos', c.dataset.ag)); return; }
+    const mn = b('[data-mes-novo]');
+    if (mn) abrirFormAgendamento(null, { data: mn.dataset.mesNovo });
   };
 }
 
