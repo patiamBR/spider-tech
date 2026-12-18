@@ -28,7 +28,7 @@ let achadas = [];         // resultado da busca dentro das mensagens
 let timerBusca = null;
 let modoNota = false;     // compositor escrevendo nota interna
 let gravador = null;      // gravação de áudio em andamento
-let comFicha = true;      // painel do cliente aberto (telas largas)
+let comFicha = W.prefs().painelCliente; // painel do cliente aberto (telas largas)
 let popAtual = null;
 
 const EMOJIS = '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤔 🤐 😐 😑 😶 🙄 😏 😬 😌 😔 😪 😴 😷 🤒 🥵 🥶 😎 🤓 😕 😟 😮 😲 😳 🥺 😢 😭 😱 😤 😡 👍 👎 👌 ✌️ 🤞 🤝 🙏 👏 🙌 💪 👋 👉 👈 👆 👇 ☝️ ✋ 🤙 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 💯 ✅ ❌ ⚠️ ❗ ❓ ⭐ 🔥 ✨ 🎉 🎁 📱 💻 🖥️ ⌨️ 🖱️ 🖨️ 🎮 🔋 🔌 💾 📦 🔧 🔨 🛠️ ⚙️ 📄 📎 📍 ⏰ 📅 💰 💳 🧾 🚚 🏪'.split(' ');
@@ -709,7 +709,7 @@ function ligarConversa() {
   ta.addEventListener('input', () => { autoAltura(ta); trocarBotao(); sugerirModelos(ta); });
   ta.addEventListener('keydown', (e) => {
     if (teclaBarra(e)) return;
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); enviar(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && W.prefs().enterEnvia && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); enviar(); }
     if (e.key === 'Escape' && respondendo) { respondendo = null; mostrarResposta(); }
   });
   ta.addEventListener('paste', (e) => {
@@ -929,7 +929,18 @@ export default {
       </section>
       <aside class="wa-ficha" id="waFicha"></aside></div>`;
     const marcarAba = () => el.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
+    const aplicarPrefs = () => {
+      const pr = W.prefs();
+      const g = el?.querySelector('[data-aba="grupos"]');
+      if (g) g.hidden = !pr.mostrarGrupos;
+      if (!pr.mostrarGrupos && aba === 'grupos') { aba = 'conversas'; marcarAba(); }
+      comFicha = pr.painelCliente;
+      desenharLista(); desenharFicha();
+    };
+    addEventListener('wa-prefs', aplicarPrefs);
+    offs.push(() => removeEventListener('wa-prefs', aplicarPrefs));
     marcarAba();
+    aplicarPrefs();
     el.querySelectorAll('[data-aba]').forEach((b) => (b.onclick = () => { aba = b.dataset.aba; marcarAba(); desenharLista(); }));
     el.querySelector('#waBusca').oninput = (ev) => { busca = ev.target.value; desenharLista(); buscarNasMensagens(); };
     el.querySelector('#waNovo').onclick = novaConversa;

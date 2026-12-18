@@ -83,6 +83,41 @@ export const desconectarWhats = () => api('/api/whatsapp/logout', { method: 'POS
 export const sincronizarConversas = () => api('/api/whatsapp/sync-now', { method: 'POST' });
 export const sincronizarContatos = () => api('/api/whatsapp/contacts/sync', { method: 'POST' });
 export const codigoPareamento = (phone) => api('/api/whatsapp/pairing-code', { method: 'POST', body: { phone } });
+export const saudeWhats = () => api('/api/whatsapp/health');
+export const progressoSync = () => api('/api/whatsapp/sync-progress');
+export const verificarNumero = (phone) => api('/api/whatsapp/check-number', { method: 'POST', body: { phone } });
+// Perfil do número (nome, recado, foto) e dados comerciais
+export const lerPerfil = () => api('/api/business/profile');
+export const salvarPerfil = (body) => api('/api/business/profile', { method: 'PUT', body });
+export const aplicarPerfilNoCelular = () => api('/api/business/profile/sync-phone', { method: 'POST' });
+// Respostas automáticas do Morgana (saudação, fora do horário, ausência, palavra-chave, avaliação)
+export const lerAutomaticas = () => api('/api/auto-messages');
+export const salvarAutoConfig = (body) => api('/api/auto-messages/settings', { method: 'PUT', body });
+export const criarRegra = (body) => api('/api/auto-messages/rules', { method: 'POST', body });
+export const salvarRegra = (id, body) => api(`/api/auto-messages/rules/${id}`, { method: 'PUT', body });
+export const apagarRegra = (id) => api(`/api/auto-messages/rules/${id}`, { method: 'DELETE' });
+export const testarRegra = (rule, phone) => api('/api/auto-messages/test', { method: 'POST', body: { rule, phone } });
+
+// Preferências deste aparelho (som, avisos, Enter, grupos, painel do cliente)
+const CHAVE_PREFS = 'pf-whats-prefs';
+export const PREFS_PADRAO = { som: true, avisoTela: true, notificacao: true, enterEnvia: true, mostrarGrupos: true, painelCliente: true, avisarGrupos: false };
+export function prefs() { try { return { ...PREFS_PADRAO, ...JSON.parse(localStorage.getItem(CHAVE_PREFS) || '{}') }; } catch { return { ...PREFS_PADRAO }; } }
+export function salvarPrefs(p) { localStorage.setItem(CHAVE_PREFS, JSON.stringify({ ...prefs(), ...p })); }
+
+// Som curto de mensagem nova (dois bipes), sem arquivo
+let audioCtx = null;
+export function tocarSom() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime;
+    [[880, 0], [1320, 0.12]].forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.18, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.11);
+      o.connect(g).connect(audioCtx.destination); o.start(t + d); o.stop(t + d + 0.12);
+    });
+  } catch { /* sem som neste navegador */ }
+}
 
 // Resumo do estado para mostrar na tela: rótulo, cor e número conectado
 export function resumoEstado(s) {

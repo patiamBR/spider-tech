@@ -14,7 +14,7 @@ import relatorios from './views/relatorios.js';
 import configuracoes, { abrirMinhaConta } from './views/configuracoes.js';
 import { abrirFormOS } from './views/os.js';
 import { iniciarSyncPortal } from './portal-sync.js';
-import { iniciarRespostas, avisar } from './respostas.js';
+import { iniciarRespostas } from './respostas.js';
 
 const ROUTES = {
   painel: dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, whatsapp, atendimento: whatsapp, relatorios, configuracoes,
@@ -247,12 +247,19 @@ function iniciarWhats() {
     // Na tela do WhatsApp a própria tela mantém a contagem; fora dela, recontagem leve
     if (!location.pathname.startsWith('/whatsapp')) { clearTimeout(timer); timer = setTimeout(contar, 800); }
     const t = p.ticket || {};
-    if (m.from_me === 1 || m.from_me === true || m.is_internal_note || W.isGrupo(t) || t.muted) return;
+    const pr = W.prefs();
+    if (m.from_me === 1 || m.from_me === true || m.is_internal_note || t.muted) return;
+    if (W.isGrupo(t) && !pr.avisarGrupos) return;
     const vendo = location.pathname === `/whatsapp/${m.ticket_id}` && !document.hidden;
     if (vendo) return;
     const nome = t.contact_name || 'WhatsApp';
     const txt = String(m.raw_body ?? m.body ?? '').replace(/^\[(.+)\]$/, '$1') || 'Nova mensagem';
-    avisar(`💬 ${nome}`, txt.slice(0, 120), `/whatsapp/${m.ticket_id}`);
+    const rota = `/whatsapp/${m.ticket_id}`;
+    if (pr.som) W.tocarSom();
+    if (pr.avisoTela) toast(`💬 ${nome} — ${txt.slice(0, 120)}`, 'info', { label: 'Abrir', run: () => go(rota) });
+    if (pr.notificacao && 'Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+      try { const n = new Notification(`💬 ${nome}`, { body: txt.slice(0, 120), icon: '/img/spider-logo-512.png', tag: rota }); n.onclick = () => { focus(); go(rota); n.close(); }; } catch { /* sem notificação */ }
+    }
   });
 }
 
