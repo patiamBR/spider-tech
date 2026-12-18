@@ -343,7 +343,7 @@ function ligarFicha(box, fechar = () => {}) {
 }
 
 function desenharFicha() {
-  const wa = el?.querySelector('.wa');
+  const wa = el?.querySelector('.wa-tela');
   const box = el?.querySelector('#waFicha');
   if (!wa || !box) return;
   const t = aberta();
@@ -424,7 +424,7 @@ async function abrirConversa(id) {
   if (abertaId && abertaId !== id) rascunhos.set(abertaId, el.querySelector('#waTexto')?.value || '');
   abertaId = id;
   msgs = []; fimHistorico = false; respondendo = null;
-  el.querySelector('.wa').classList.add('com-conversa');
+  el.querySelector('.wa-tela').classList.add('com-conversa');
   el.querySelector('#waConversa').innerHTML = `
     <header class="wa-topo" id="waTopo"></header>
     <div class="wa-msgs" id="waMsgs"><div class="wa-vazio">${icon('spinner fa-spin')}</div></div>
@@ -917,7 +917,7 @@ export default {
   async mount(e, params) {
     el = e;
     indiceClientes = null;
-    el.innerHTML = `<div class="wa">
+    el.innerHTML = `<div class="wa-tela">
       <aside class="wa-lado">
         <div class="wa-lado-topo">
           <h1>${icon('comments')} WhatsApp</h1>
@@ -986,7 +986,7 @@ export default {
       rascunhos.set(abertaId, el.querySelector('#waTexto')?.value || '');
       gravador?.cancelar(); fecharPopup();
       abertaId = null; msgs = [];
-      el.querySelector('.wa').classList.remove('com-conversa', 'com-ficha');
+      el.querySelector('.wa-tela').classList.remove('com-conversa', 'com-ficha');
       el.querySelector('#waFicha').innerHTML = '';
       el.querySelector('#waConversa').innerHTML = `<div class="wa-boas">${icon('comments')}<h2>WhatsApp da loja</h2><p>Escolha uma conversa ao lado ou comece uma nova.</p></div>`;
       desenharLista();

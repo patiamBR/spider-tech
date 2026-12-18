@@ -1,13 +1,13 @@
 /* WhatsApp dentro do sistema (tela /whatsapp) */
 .view.view-full { max-width: none; padding: 12px 12px 12px 12px; padding-left: 0; }
-.wa {
+.wa-tela {
   --wa-eu: rgba(var(--brand-rgb), .14);
   --wa-ele: var(--glass-strong, #fff);
   --wa-fundo: rgba(255, 255, 255, .28);
   display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 12px;
   height: calc(100vh - 96px); min-height: 480px;
 }
-[data-theme="dark"] .wa { --wa-eu: rgba(var(--brand-rgb), .3); --wa-fundo: rgba(0, 0, 0, .18); }
+[data-theme="dark"] .wa-tela { --wa-eu: rgba(var(--brand-rgb), .3); --wa-fundo: rgba(0, 0, 0, .18); }
 .wa-lado, .wa-conversa {
   background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--radius);
   box-shadow: var(--shadow); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
@@ -113,9 +113,9 @@
 a.disabled { pointer-events: none; opacity: .7; }
 
 /* Painel do cliente (3ª coluna em telas largas) */
-.wa.com-ficha { grid-template-columns: minmax(280px, 340px) 1fr 300px; }
+.wa-tela.com-ficha { grid-template-columns: minmax(280px, 340px) 1fr 300px; }
 .wa-ficha { display: none; }
-.wa.com-ficha .wa-ficha {
+.wa-tela.com-ficha .wa-ficha {
   display: block; overflow-y: auto; padding: 16px;
   background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--radius);
   box-shadow: var(--shadow); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
@@ -282,9 +282,9 @@ a.disabled { pointer-events: none; opacity: .7; }
 
 @media (max-width: 860px) {
   .view.view-full { padding: 8px; }
-  .wa { grid-template-columns: 1fr; height: calc(100dvh - 84px); }
-  .wa.com-conversa .wa-lado { display: none; }
-  .wa:not(.com-conversa) .wa-conversa { display: none; }
+  .wa-tela { grid-template-columns: 1fr; height: calc(100dvh - 84px); }
+  .wa-tela.com-conversa .wa-lado { display: none; }
+  .wa-tela:not(.com-conversa) .wa-conversa { display: none; }
   .wa-voltar { display: inline-grid; }
   .wa-msgs { padding: 10px 10px; }
   .wa-msg { max-width: 86%; }
@@ -306,7 +306,7 @@ a.disabled { pointer-events: none; opacity: .7; }
 .wa-comp textarea { min-width: 0; height: 42px; overflow-y: auto; }
 .wa-comp textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 860px) {
-  .wa { height: calc(100dvh - 76px); min-height: 0; }
+  .wa-tela { height: calc(100dvh - 76px); min-height: 0; }
   .wa-conversa, .wa-lado { border-radius: 18px; }
   .wa-topo .wa-av { width: 38px; height: 38px; }
   .wa-topo-c strong { font-size: 15px; }
