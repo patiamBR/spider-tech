@@ -2,4 +2,6 @@ User-agent: *
 Allow: /$
 Allow: /css/
 Allow: /img/
+Allow: /sitemap.xml
 Disallow: /
+Sitemap: https://patrickfernando.web.app/sitemap.xml

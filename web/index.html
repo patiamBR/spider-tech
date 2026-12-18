@@ -20,6 +20,8 @@
     // Endereços antigos do sistema (/#/os/12) continuam funcionando
     if (location.hash.startsWith('#/')) location.replace(location.hash.slice(1));
   </script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"ProfessionalService","name":"Patrick Fernando Tecnologia","url":"https://patrickfernando.web.app/","telephone":"+55 67 99665-1458","image":"https://patrickfernando.web.app/img/spider-logo-512.png","description":"Manutenção de computadores, notebooks e consoles, com orçamento pelo WhatsApp, acompanhamento pela internet e garantia de 90 dias."}</script>
+  <link rel="canonical" href="https://patrickfernando.web.app/">
   <link href="/css/landing.css" rel="stylesheet">
 </head>
 <body>
@@ -31,7 +33,9 @@
       </a>
       <nav class="menu" aria-label="Seções">
         <a href="#servicos">Serviços</a>
+        <a href="#consoles">Consoles</a>
         <a href="#como-funciona">Como funciona</a>
+        <a href="#duvidas">Dúvidas</a>
         <a href="#contato">Contato</a>
       </nav>
       <div class="topo-acoes">
@@ -49,7 +53,7 @@
         <h1>Seu computador em boas mãos, <span>do diagnóstico à entrega.</span></h1>
         <p class="lead">Manutenção de computadores, notebooks e consoles com orçamento claro, fotos em cada etapa e o andamento do serviço na palma da mão.</p>
         <div class="hero-cta">
-          <a class="btn btn-claro btn-lg" href="https://wa.me/5567996651458?text=Ol%C3%A1!%20Gostaria%20de%20um%20or%C3%A7amento." target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Pedir orçamento</a>
+          <a class="btn btn-roxo btn-lg" href="#orcamento"><i class="fa-brands fa-whatsapp"></i> Pedir orçamento</a>
           <a class="btn btn-vidro btn-lg" href="/minha-conta"><i class="fa-solid fa-magnifying-glass"></i> Acompanhar meu serviço</a>
         </div>
       </div>
@@ -95,7 +99,32 @@
       </div>
     </section>
 
-    <section id="como-funciona" class="bloco alt rev">
+    <section id="consoles" class="bloco">
+      <div class="wrap bloco-in">
+        <div class="rv">
+          <p class="sobre">Consoles</p>
+          <h2>Seu videogame esquentando ou parecendo um avião?</h2>
+          <p class="txt">Poeira e pasta térmica ressecada fazem o console aquecer, fazer barulho e até desligar sozinho. Uma limpeza bem feita devolve o silêncio e protege as peças.</p>
+          <ul class="lista-check">
+            <li><i class="fa-solid fa-circle-check"></i>Limpeza interna completa e da ventoinha</li>
+            <li><i class="fa-solid fa-circle-check"></i>Troca de pasta térmica</li>
+            <li><i class="fa-solid fa-circle-check"></i>Diagnóstico e manutenção de defeitos</li>
+          </ul>
+          <div class="hero-cta esq"><a class="btn btn-roxo btn-lg" href="#orcamento" data-aparelho="Console"><i class="fa-solid fa-gamepad"></i> Orçar meu console</a></div>
+        </div>
+        <div class="bloco-arte arte-a rv console-arte" aria-hidden="true">
+          <div class="sintomas">
+            <div class="sint"><i class="fa-solid fa-temperature-high"></i><b>Aquecendo demais</b></div>
+            <div class="sint"><i class="fa-solid fa-fan"></i><b>Ventoinha barulhenta</b></div>
+            <div class="sint"><i class="fa-solid fa-power-off"></i><b>Desliga sozinho</b></div>
+            <div class="sint"><i class="fa-solid fa-wind"></i><b>Poeira acumulada</b></div>
+          </div>
+          <i class="fa-solid fa-gamepad console-ico"></i>
+        </div>
+      </div>
+    </section>
+
+    <section id="como-funciona" class="bloco rev">
       <div class="wrap bloco-in">
         <div class="bloco-arte arte-b rv">
           <ol class="passos">
@@ -110,6 +139,46 @@
           <h2>Você sabe o que está acontecendo. Sempre.</h2>
           <p class="txt">Nada de ligar para perguntar se ficou pronto: o andamento, as fotos e o orçamento ficam na sua área do cliente.</p>
           <p class="nota"><i class="fa-solid fa-circle-info"></i> Se o orçamento não for aprovado, é cobrada uma taxa de análise de R$ 50,00.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="orcamento" class="bloco alt">
+      <div class="wrap bloco-in">
+        <div class="rv">
+          <p class="sobre">Orçamento</p>
+          <h2>Conte o problema. A gente responde no WhatsApp.</h2>
+          <p class="txt">Preencha em poucos segundos: a mensagem já chega pronta no nosso WhatsApp, com tudo o que precisamos para te dar um retorno rápido.</p>
+        </div>
+        <form class="orc rv" id="form-orc">
+          <label class="rot">Qual aparelho?</label>
+          <div class="chips" role="radiogroup">
+            <label><input type="radio" name="ap" value="Notebook" checked><span><i class="fa-solid fa-laptop"></i>Notebook</span></label>
+            <label><input type="radio" name="ap" value="Computador"><span><i class="fa-solid fa-desktop"></i>Computador</span></label>
+            <label><input type="radio" name="ap" value="Console"><span><i class="fa-solid fa-gamepad"></i>Console</span></label>
+          </div>
+          <label class="rot" for="orc-modelo">Marca e modelo <small>(se souber)</small></label>
+          <input id="orc-modelo" maxlength="80" placeholder="Ex.: Dell Inspiron 15, PS5, Xbox Series S">
+          <label class="rot" for="orc-defeito">O que está acontecendo?</label>
+          <textarea id="orc-defeito" rows="3" maxlength="500" required placeholder="Ex.: está esquentando muito e desligando sozinho"></textarea>
+          <button class="btn btn-roxo btn-lg" type="submit"><i class="fa-brands fa-whatsapp"></i> Enviar pelo WhatsApp</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="duvidas" class="bloco">
+      <div class="wrap faq-in">
+        <div class="rv faq-cab">
+          <p class="sobre">Dúvidas</p>
+          <h2>Perguntas frequentes</h2>
+        </div>
+        <div class="faq rv">
+          <details><summary>Preciso aprovar o valor antes do serviço?</summary><p>Sim. Depois da análise enviamos o orçamento e nada é feito sem a sua aprovação. Se não aprovar, é cobrada apenas a taxa de análise de R$ 50,00.</p></details>
+          <details><summary>Como acompanho o andamento?</summary><p>Ao deixar o aparelho você recebe pelo WhatsApp um link de acompanhamento. Nele aparecem o status, as fotos e o orçamento. Também dá para entrar pela <a href="/minha-conta">área do cliente</a>.</p></details>
+          <details><summary>O serviço tem garantia?</summary><p>Sim, 90 dias de garantia no serviço realizado.</p></details>
+          <details><summary>Vou perder meus arquivos na formatação?</summary><p>Fazemos backup dos seus arquivos antes de formatar e devolvemos tudo no lugar.</p></details>
+          <details><summary>Por que vocês fotografam o aparelho?</summary><p>Registramos o estado do equipamento na chegada e na entrega. É mais segurança para você e para nós.</p></details>
+          <details><summary>Quanto tempo demora?</summary><p>Depende do defeito e da disponibilidade de peças. O prazo é informado junto com o orçamento, e você acompanha cada etapa pelo celular.</p></details>
         </div>
       </div>
     </section>
@@ -162,6 +231,18 @@
     addEventListener('scroll', rolar, {passive:true}); rolar();
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vis'); io.unobserve(e.target); } }), {threshold:.15});
     document.querySelectorAll('.rv').forEach(el => io.observe(el));
+    const WA = '5567996651458';
+    document.querySelectorAll('[data-aparelho]').forEach(a => a.addEventListener('click', () => {
+      const r = document.querySelector(`input[name=ap][value="${a.dataset.aparelho}"]`); if (r) r.checked = true;
+    }));
+    document.getElementById('form-orc').addEventListener('submit', e => {
+      e.preventDefault();
+      const ap = document.querySelector('input[name=ap]:checked').value;
+      const mod = document.getElementById('orc-modelo').value.trim();
+      const def = document.getElementById('orc-defeito').value.trim();
+      const msg = `Olá! Gostaria de um orçamento.\n\n*Aparelho:* ${ap}${mod ? ' — ' + mod : ''}\n*Problema:* ${def}`;
+      window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    });
   </script>
 </body>
 </html>
