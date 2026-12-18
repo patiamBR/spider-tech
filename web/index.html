@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Patrick Fernando Tecnologia — Manutenção e informática em Campo Grande</title>
   <meta name="description" content="Manutenção de computadores e notebooks em Campo Grande – MS. Orçamento pelo WhatsApp, acompanhamento do serviço pela internet e garantia de 90 dias.">
-  <meta name="theme-color" content="#111318">
+  <meta name="theme-color" content="#0d0e1a">
   <meta property="og:title" content="Patrick Fernando Tecnologia">
   <meta property="og:description" content="Manutenção de computadores e notebooks em Campo Grande – MS. Acompanhe seu serviço pela internet.">
   <meta property="og:image" content="https://patrickfernando.web.app/img/spider-logo-512.png">
@@ -20,13 +20,13 @@
     // Endereços antigos do sistema (/#/os/12) continuam funcionando
     if (location.hash.startsWith('#/')) location.replace(location.hash.slice(1));
   </script>
-  <link href="/css/site.css" rel="stylesheet">
+  <link href="/css/landing.css" rel="stylesheet">
 </head>
 <body>
-  <header class="topo">
+  <header class="topo" id="topo">
     <div class="wrap topo-in">
       <a class="marca" href="/" aria-label="Patrick Fernando Tecnologia — início">
-        <img src="/img/spider-logo.svg" alt="" class="marca-logo inv">
+        <img src="/img/spider-logo.svg" alt="" class="inv">
         <span><strong>Patrick Fernando</strong><em>Tecnologia</em></span>
       </a>
       <nav class="menu" aria-label="Seções">
@@ -35,102 +35,133 @@
         <a href="#contato">Contato</a>
       </nav>
       <div class="topo-acoes">
-        <a class="btn btn-ghost" href="/minha-conta"><i class="fa-solid fa-user"></i><span>Área do cliente</span></a>
-        <a class="btn btn-ghost so-desk" href="/login"><i class="fa-solid fa-lock"></i><span>Equipe</span></a>
+        <a class="btn btn-vidro so-desk" href="/login"><i class="fa-solid fa-lock"></i><span>Equipe</span></a>
+        <a class="btn btn-claro" href="/minha-conta"><i class="fa-solid fa-user"></i><span>Área do cliente</span></a>
       </div>
     </div>
   </header>
 
   <main>
     <section class="hero">
+      <div class="estrelas" aria-hidden="true"></div>
       <div class="wrap hero-in">
-        <div class="hero-txt">
-          <p class="selo"><i class="fa-solid fa-location-dot"></i> Campo Grande – MS</p>
-          <h1>Seu computador em boas mãos, <span>do diagnóstico à entrega.</span></h1>
-          <p class="lead">Manutenção de computadores e notebooks com orçamento claro, fotos do equipamento em cada etapa e acompanhamento do serviço pelo celular.</p>
-          <div class="hero-cta">
-            <a class="btn btn-brand btn-lg" href="https://wa.me/5567996651458?text=Ol%C3%A1!%20Gostaria%20de%20um%20or%C3%A7amento." target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Pedir orçamento</a>
-            <a class="btn btn-line btn-lg" href="/minha-conta"><i class="fa-solid fa-magnifying-glass"></i> Acompanhar meu serviço</a>
+        <p class="selo"><i class="fa-solid fa-location-dot"></i> Campo Grande – MS</p>
+        <h1>Seu computador em boas mãos, <span>do diagnóstico à entrega.</span></h1>
+        <p class="lead">Manutenção de computadores e notebooks com orçamento claro, fotos em cada etapa e o andamento do serviço na palma da mão.</p>
+        <div class="hero-cta">
+          <a class="btn btn-claro btn-lg" href="https://wa.me/5567996651458?text=Ol%C3%A1!%20Gostaria%20de%20um%20or%C3%A7amento." target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Pedir orçamento</a>
+          <a class="btn btn-vidro btn-lg" href="/minha-conta"><i class="fa-solid fa-magnifying-glass"></i> Acompanhar meu serviço</a>
+        </div>
+      </div>
+      <div class="wrap palco" aria-hidden="true">
+        <div class="flutua f1"><i class="fa-brands fa-whatsapp"></i><div><small>Agora</small><b>Orçamento enviado ✓</b></div></div>
+        <div class="flutua f2"><i class="fa-solid fa-camera"></i><div><small>Fotos da chegada</small><b>6 fotos adicionadas</b></div></div>
+        <div class="flutua f3"><i class="fa-solid fa-shield-halved"></i><div><small>Garantia</small><b>90 dias no serviço</b></div></div>
+        <div class="tela">
+          <div class="tela-barra"><i></i><i></i><i></i></div>
+          <div class="os-topo"><div><small>Ordem de serviço</small><strong>Notebook · troca de tela</strong></div><span class="tag">Em execução</span></div>
+          <div class="linha-tempo">
+            <div class="etapa ok"><b><i class="fa-solid fa-check"></i></b>Recebido</div>
+            <div class="etapa ok"><b><i class="fa-solid fa-check"></i></b>Orçamento aprovado</div>
+            <div class="etapa agora"><b>3</b>Em execução</div>
+            <div class="etapa"><b>4</b>Pronto p/ retirar</div>
           </div>
-          <ul class="garantias">
-            <li><i class="fa-solid fa-shield-halved"></i> Garantia de 90 dias</li>
-            <li><i class="fa-solid fa-camera"></i> Fotos na chegada e na entrega</li>
-            <li><i class="fa-solid fa-mobile-screen"></i> Andamento pela internet</li>
+          <div class="barra-prog"><span></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="servicos" class="bloco">
+      <div class="wrap bloco-in">
+        <div class="bloco-arte arte-a rv">
+          <div class="servicos">
+            <article class="serv"><i class="fa-solid fa-laptop-medical"></i><h3>Notebooks</h3><p>Tela, teclado, bateria, carregador e placa.</p></article>
+            <article class="serv"><i class="fa-solid fa-desktop"></i><h3>Computadores</h3><p>Conserto, limpeza, pasta térmica e montagem.</p></article>
+            <article class="serv"><i class="fa-solid fa-gauge-high"></i><h3>Upgrade</h3><p>SSD e memória para voltar a voar.</p></article>
+            <article class="serv"><i class="fa-brands fa-windows"></i><h3>Sistema</h3><p>Formatação e programas, com backup.</p></article>
+          </div>
+        </div>
+        <div class="rv">
+          <p class="sobre">Serviços</p>
+          <h2>Do lento ao quebrado, a gente resolve.</h2>
+          <p class="txt">Diagnóstico honesto, peças de qualidade e um técnico que explica o que foi feito — sem termos complicados.</p>
+          <ul class="lista-check">
+            <li><i class="fa-solid fa-circle-check"></i>Garantia de 90 dias</li>
+            <li><i class="fa-solid fa-circle-check"></i>Fotos na chegada e na entrega</li>
+            <li><i class="fa-solid fa-circle-check"></i>Você aprova antes de qualquer serviço</li>
           </ul>
         </div>
-        <div class="hero-arte" aria-hidden="true">
-          <div class="anel a1"></div><div class="anel a2"></div><div class="anel a3"></div>
-          <img src="/img/spider-logo.svg" alt="" class="inv">
-        </div>
       </div>
     </section>
 
-    <section id="servicos" class="secao">
-      <div class="wrap">
-        <div class="sec-head">
-          <p class="sobre">Serviços</p>
-          <h2>O que fazemos</h2>
+    <section id="como-funciona" class="bloco alt rev">
+      <div class="wrap bloco-in">
+        <div class="bloco-arte arte-b rv">
+          <ol class="passos">
+            <li><span>1</span><div><h3>Você traz o equipamento</h3><p>Abrimos a OS, fotografamos e você recebe o link no WhatsApp.</p></div></li>
+            <li><span>2</span><div><h3>Análise e orçamento</h3><p>Avaliamos o defeito e enviamos o valor para você aprovar.</p></div></li>
+            <li><span>3</span><div><h3>Execução</h3><p>Cada etapa aparece no seu celular, com fotos e status.</p></div></li>
+            <li><span>4</span><div><h3>Entrega com garantia</h3><p>Testado, fotografado na saída e com 90 dias de garantia.</p></div></li>
+          </ol>
         </div>
-        <div class="cards">
-          <article class="card"><i class="fa-solid fa-laptop-medical"></i><h3>Manutenção de notebooks</h3><p>Diagnóstico, reparo e troca de peças como tela, teclado, bateria e carregador.</p></article>
-          <article class="card"><i class="fa-solid fa-desktop"></i><h3>Computadores</h3><p>Conserto, limpeza interna, troca de pasta térmica e montagem de máquinas.</p></article>
-          <article class="card"><i class="fa-solid fa-gauge-high"></i><h3>Upgrade e desempenho</h3><p>SSD, memória e ajustes para o equipamento voltar a ficar rápido.</p></article>
-          <article class="card"><i class="fa-brands fa-windows"></i><h3>Formatação e sistema</h3><p>Instalação do sistema e dos programas, com backup dos seus arquivos.</p></article>
-        </div>
-      </div>
-    </section>
-
-    <section id="como-funciona" class="secao secao-alt">
-      <div class="wrap">
-        <div class="sec-head">
+        <div class="rv">
           <p class="sobre">Transparência</p>
-          <h2>Como funciona</h2>
+          <h2>Você sabe o que está acontecendo. Sempre.</h2>
+          <p class="txt">Nada de ligar para perguntar se ficou pronto: o andamento, as fotos e o orçamento ficam na sua área do cliente.</p>
+          <p class="nota"><i class="fa-solid fa-circle-info"></i> Se o orçamento não for aprovado, é cobrada uma taxa de análise de R$ 50,00.</p>
         </div>
-        <ol class="passos">
-          <li><span>1</span><h3>Você traz o equipamento</h3><p>Abrimos a ordem de serviço, fotografamos o aparelho e você recebe o link de acompanhamento no WhatsApp.</p></li>
-          <li><span>2</span><h3>Análise e orçamento</h3><p>Avaliamos o defeito e enviamos o valor. Você aprova antes de qualquer serviço.</p></li>
-          <li><span>3</span><h3>Execução</h3><p>Você acompanha cada etapa pelo celular, com fotos e o status atualizado.</p></li>
-          <li><span>4</span><h3>Entrega com garantia</h3><p>Equipamento testado, fotografado na saída e com 90 dias de garantia no serviço.</p></li>
-        </ol>
-        <p class="nota"><i class="fa-solid fa-circle-info"></i> Se o orçamento não for aprovado, é cobrada uma taxa de análise de R$ 50,00.</p>
       </div>
     </section>
 
-    <section class="secao">
+    <section class="chamada">
       <div class="wrap">
-        <div class="faixa">
-          <div>
-            <h2>Já deixou seu equipamento com a gente?</h2>
-            <p>Entre na área do cliente para ver o andamento, as fotos, o orçamento e o histórico das suas compras.</p>
+        <div class="chamada-in rv">
+          <h2>Já deixou seu equipamento com a gente?</h2>
+          <p>Entre na área do cliente para ver o andamento, as fotos, o orçamento e o histórico das suas compras.</p>
+          <div class="hero-cta">
+            <a class="btn btn-escuro btn-lg" href="/minha-conta"><i class="fa-solid fa-user"></i> Área do cliente</a>
+            <a class="btn btn-vidro btn-lg" href="https://wa.me/5567996651458?text=Ol%C3%A1!%20Gostaria%20de%20um%20or%C3%A7amento." target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> Falar no WhatsApp</a>
           </div>
-          <a class="btn btn-brand btn-lg" href="/minha-conta"><i class="fa-solid fa-user"></i> Área do cliente</a>
-        </div>
-      </div>
-    </section>
-
-    <section id="contato" class="secao secao-alt">
-      <div class="wrap">
-        <div class="sec-head">
-          <p class="sobre">Contato</p>
-          <h2>Fale com a gente</h2>
-        </div>
-        <div class="contatos">
-          <a class="contato" href="https://wa.me/5567996651458" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i><div><small>WhatsApp</small><strong>(67) 99665-1458</strong></div></a>
-          <a class="contato" href="tel:+5567996651458"><i class="fa-solid fa-phone"></i><div><small>Telefone</small><strong>(67) 99665-1458</strong></div></a>
-          <div class="contato"><i class="fa-solid fa-location-dot"></i><div><small>Atendimento</small><strong>Campo Grande – MS</strong></div></div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="rodape">
-    <div class="wrap rodape-in">
-      <span>© <span id="ano">2026</span> Patrick Fernando Tecnologia</span>
-      <span class="rodape-links"><a href="/minha-conta">Área do cliente</a><a href="/login">Acesso da equipe</a></span>
+  <footer class="rodape" id="contato">
+    <div class="wrap">
+      <div class="rodape-grade">
+        <div><h2>Fale com a gente.<br>A resposta é rápida.</h2></div>
+        <div>
+          <h4>Contato</h4>
+          <ul>
+            <li><a href="https://wa.me/5567996651458" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i>(67) 99665-1458</a></li>
+            <li><a href="tel:+5567996651458"><i class="fa-solid fa-phone"></i>(67) 99665-1458</a></li>
+            <li><i class="fa-solid fa-location-dot"></i>Campo Grande – MS</li>
+          </ul>
+        </div>
+        <div>
+          <h4>Acesso</h4>
+          <ul>
+            <li><a href="/minha-conta">Área do cliente</a></li>
+            <li><a href="/login">Acesso da equipe</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="rodape-fim">
+        <a class="marca" href="/"><img src="/img/spider-logo.svg" alt="" class="inv" style="width:28px;height:28px"><span><strong>Patrick Fernando</strong></span></a>
+        <span>© <span id="ano">2026</span> Patrick Fernando Tecnologia</span>
+      </div>
     </div>
   </footer>
 
   <a class="wa-flutuante" href="https://wa.me/5567996651458" target="_blank" rel="noopener" aria-label="Conversar no WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
-  <script>document.getElementById('ano').textContent = new Date().getFullYear();</script>
+  <script>
+    document.getElementById('ano').textContent = new Date().getFullYear();
+    const topo = document.getElementById('topo');
+    const rolar = () => topo.classList.toggle('rolou', scrollY > 20);
+    addEventListener('scroll', rolar, {passive:true}); rolar();
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('vis'); io.unobserve(e.target); } }), {threshold:.15});
+    document.querySelectorAll('.rv').forEach(el => io.observe(el));
+  </script>
 </body>
 </html>
