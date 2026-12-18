@@ -150,3 +150,4 @@ img{display:block;max-width:100%}
   .bloco-arte{padding:20px}
   .chamada-in{padding:60px 22px}
 }
+.serv.largo{grid-column:1/-1}
