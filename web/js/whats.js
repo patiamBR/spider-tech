@@ -3,6 +3,8 @@
 // o sistema usa a API e o tempo real do Morgana: conversas, mensagens, mídias e envio.
 import { auth } from './db.js';
 import { digits } from './ui.js';
+import { state } from './state.js';
+import * as DB from './db.js';
 
 export const API = 'https://api.morganapro.com.br';
 const CHAVE = 'pf-whats-sessao';
@@ -59,11 +61,23 @@ export const mediaUrl = (u) => (!u ? null : /^(https?:|data:|blob:)/.test(u) ? u
 export const listarConversas = () => api('/api/tickets');
 export const listarMensagens = (id, antesSeq = 0, limite = 50) =>
   api(`/api/tickets/${id}/messages?limit=${limite}${antesSeq ? `&before_seq=${antesSeq}` : ''}`);
-export const enviarTexto = (id, texto, replyTo) =>
-  api(`/api/tickets/${id}/messages`, { method: 'POST', body: { message_type: 'text', content: texto, reply_to_id: replyTo || undefined } });
-export const enviarArquivo = (id, { kind, dataUrl, mimeType, fileName, caption }) =>
-  api(`/api/tickets/${id}/messages`, { method: 'POST', body: { message_type: kind, media_data: dataUrl, mime_type: mimeType, attachment_name: fileName, content: caption || '' } });
+// Quem assina: o nome de quem está logado aqui (o Morgana usa um só usuário para o sistema todo).
+export const configWhats = () => DB.get('config', 'whatsapp') || {};
+const assinatura = (nome) => {
+  if (nome) return nome;
+  if (configWhats().assinar === false) return state.empresa?.nome_fantasia || DB.get('config', 'empresa')?.nome_fantasia || undefined;
+  return String(state.user?.nome || '').trim() || undefined;
+};
+export const enviarTexto = (id, texto, replyTo, { nota = false, assinarComo } = {}) =>
+  api(`/api/tickets/${id}/messages`, { method: 'POST', body: { message_type: 'text', content: texto, reply_to_id: replyTo || undefined, sign_name: assinatura(assinarComo), ...(nota ? { is_internal_note: true } : {}) } });
+export const enviarArquivo = (id, { kind, dataUrl, mimeType, fileName, caption, replyTo }) =>
+  api(`/api/tickets/${id}/messages`, { method: 'POST', body: { message_type: kind, media_data: dataUrl, mime_type: mimeType, attachment_name: fileName, content: caption || '', reply_to_id: replyTo || undefined, sign_name: assinatura() } });
 export const marcarLida = (id) => api(`/api/tickets/${id}`, { method: 'PUT', body: { unread_count: 0 } }).catch(() => {});
+export const alterarConversa = (id, patch) => api(`/api/tickets/${id}`, { method: 'PUT', body: patch });
+export const reagir = (msgId, emoji) => api(`/api/messages/${msgId}/react`, { method: 'POST', body: { emoji } });
+export const apagarMensagem = (msgId, mode = 'everyone') => api(`/api/messages/${msgId}?mode=${mode}`, { method: 'DELETE', body: { mode } });
+export const buscarMensagens = (q) => api(`/api/messages/search?q=${encodeURIComponent(q)}&limit=40`);
+export const novoQr = () => api('/api/whatsapp/new-qr', { method: 'POST' });
 export const estadoWhats = () => api('/api/whatsapp/status').catch(() => null);
 
 /** Abre (ou cria) a conversa com o número e devolve o id dela. */

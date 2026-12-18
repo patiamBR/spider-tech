@@ -1,11 +1,14 @@
 // WhatsApp: conversas do número conectado no Morgana, atendidas aqui dentro do sistema.
 import * as DB from '../db.js';
-import { esc, icon, fmtPhone, digits, toast, norm, modal, go } from '../ui.js';
+import { esc, icon, fmtPhone, fmtDate, money, digits, toast, norm, modal, go, confirmar } from '../ui.js';
 import * as W from '../whats.js';
 import { abrirFormOS } from './os.js';
 import { abrirFormCliente } from './clientes.js';
 import { autocomplete, clientesOrdenados, clienteSub, iniciais } from './common.js';
-import { OS_ABERTAS } from '../state.js';
+import { OS_ABERTAS, statusBadge, state } from '../state.js';
+import { totaisOS } from './os.js';
+import { enviarPDFNoWhats } from './imprimir.js';
+import * as M from '../whats-modelos.js';
 
 let el = null;
 let conversas = [];
@@ -20,6 +23,40 @@ let respondendo = null;   // mensagem citada
 let offs = [];
 let timerLista = null;
 let rascunhos = new Map();
+let achadas = [];         // resultado da busca dentro das mensagens
+let timerBusca = null;
+let modoNota = false;     // compositor escrevendo nota interna
+let gravador = null;      // gravação de áudio em andamento
+let comFicha = true;      // painel do cliente aberto (telas largas)
+let popAtual = null;
+
+const EMOJIS = '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😜 🤪 🤗 🤔 🤐 😐 😑 😶 🙄 😏 😬 😌 😔 😪 😴 😷 🤒 🥵 🥶 😎 🤓 😕 😟 😮 😲 😳 🥺 😢 😭 😱 😤 😡 👍 👎 👌 ✌️ 🤞 🤝 🙏 👏 🙌 💪 👋 👉 👈 👆 👇 ☝️ ✋ 🤙 ❤️ 🧡 💛 💚 💙 💜 🖤 💔 💯 ✅ ❌ ⚠️ ❗ ❓ ⭐ 🔥 ✨ 🎉 🎁 📱 💻 🖥️ ⌨️ 🖱️ 🖨️ 🎮 🔋 🔌 💾 📦 🔧 🔨 🛠️ ⚙️ 📄 📎 📍 ⏰ 📅 💰 💳 🧾 🚚 🏪'.split(' ');
+const REACOES = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+// ---------- janelinha flutuante (menus, emojis, mensagens prontas) ----------
+function fecharPopup() { popAtual?.remove(); popAtual = null; document.removeEventListener('mousedown', foraPopup, true); }
+function foraPopup(e) { if (popAtual && !popAtual.contains(e.target)) fecharPopup(); }
+function popup(alvo, html, { acima = false, cls = '' } = {}) {
+  fecharPopup();
+  const p = document.createElement('div');
+  p.className = `wa-pop ${cls}`;
+  p.innerHTML = html;
+  document.body.appendChild(p);
+  const r = alvo.getBoundingClientRect ? alvo.getBoundingClientRect() : { left: alvo.x, right: alvo.x, top: alvo.y, bottom: alvo.y };
+  const w = p.offsetWidth, h = p.offsetHeight;
+  const y = acima || r.bottom + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
+  p.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  p.style.top = Math.max(8, y) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', foraPopup, true));
+  popAtual = p;
+  return p;
+}
+function inserirNoCursor(ta, txt) {
+  const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
+  ta.value = ta.value.slice(0, a) + txt + ta.value.slice(b);
+  ta.selectionStart = ta.selectionEnd = a + txt.length;
+  ta.dispatchEvent(new Event('input'));
+}
 
 // ---------- utilidades ----------
 const ts = (t) => Number(t?.last_message_at || 0);
@@ -124,7 +161,11 @@ function desenharLista() {
   const ng = contar((t) => W.isGrupo(t) && !t.archived && !lida(t));
   el.querySelector('[data-aba="naolidas"] .n').textContent = nl || '';
   el.querySelector('[data-aba="grupos"] .n').textContent = ng || '';
-  if (!lista.length) {
+  const achadasHtml = achadas.length ? `<div class="wa-sec">${icon('magnifying-glass')} Nas mensagens</div>` + achadas.map((h) => `<button class="wa-item wa-achada" data-t="${h.ticket_id}">
+      ${avatar({ ...h, id: h.ticket_id })}
+      <span class="wa-item-c"><span class="wa-l1"><strong>${esc(h.contact_name || fmtPhone(h.contact_phone) || 'Conversa')}</strong><time>${quando(h.timestamp)}</time></span>
+      <span class="wa-l2"><span class="wa-prev">${h.from_me ? 'Você: ' : ''}${destacar(String(h.body || h.raw_body || ''), busca)}</span></span></span></button>`).join('') : '';
+  if (!lista.length && !achadas.length) {
     box.innerHTML = `<div class="wa-vazio">${icon(busca ? 'magnifying-glass' : 'comments')}<p>${busca ? 'Nada encontrado.' : aba === 'naolidas' ? 'Tudo lido por aqui.' : 'Nenhuma conversa.'}</p></div>`;
     return;
   }
@@ -139,7 +180,55 @@ function desenharLista() {
           ${lida(t) ? '' : `<span class="wa-n">${Number(t.unread_count) > 99 ? '99+' : Number(t.unread_count)}</span>`}</span>
         ${cli ? `<span class="wa-cli">${icon('id-card')} ${esc(cli.nome)}</span>` : ''}
       </span></button>`;
-  }).join('');
+  }).join('') + achadasHtml;
+}
+
+// Trecho da mensagem em volta do que foi buscado, com o termo em destaque
+function destacar(txt, q) {
+  const t = txt.replace(/^\*[^*\n]+\*:\n/, '').replace(/\s+/g, ' ');
+  const i = norm(t).indexOf(norm(q.trim()));
+  if (i < 0) return esc(t.slice(0, 90));
+  const ini = Math.max(0, i - 30), fim = i + q.trim().length;
+  return `${ini ? '…' : ''}${esc(t.slice(ini, i))}<mark>${esc(t.slice(i, fim))}</mark>${esc(t.slice(fim, fim + 60))}`;
+}
+
+function buscarNasMensagens() {
+  clearTimeout(timerBusca);
+  const q = busca.trim();
+  if (q.length < 3) { if (achadas.length) { achadas = []; desenharLista(); } return; }
+  timerBusca = setTimeout(async () => {
+    try {
+      const r = await W.buscarMensagens(q);
+      if (busca.trim() !== q) return;
+      achadas = (Array.isArray(r) ? r : r?.results || r?.messages || []).filter((h) => !(h.is_internal_note === 1));
+      desenharLista();
+    } catch { /* a busca por nome continua valendo */ }
+  }, 450);
+}
+
+// Menu da conversa: fixar, silenciar, arquivar, marcar como não lida
+function menuConversa(t, alvo) {
+  if (!t) return;
+  const sim = (v) => v === 1 || v === true;
+  const itens = [
+    ['fixar', 'thumbtack', sim(t.pinned) ? 'Desafixar' : 'Fixar no topo', { pinned: sim(t.pinned) ? 0 : 1 }],
+    ['silenciar', sim(t.muted) ? 'bell' : 'bell-slash', sim(t.muted) ? 'Reativar notificações' : 'Silenciar', sim(t.muted) ? { muted: false, muted_until: null } : { muted: true, muted_until: null }],
+    ['naolida', lida(t) ? 'envelope' : 'envelope-open', lida(t) ? 'Marcar como não lida' : 'Marcar como lida', { unread_count: lida(t) ? 1 : 0 }],
+    ['arquivar', 'box-archive', sim(t.archived) ? 'Desarquivar' : 'Arquivar', { archived: sim(t.archived) ? 0 : 1 }],
+  ];
+  const p = popup(alvo, itens.map(([k, ic, txt]) => `<button data-k="${k}">${icon(ic)} ${esc(txt)}</button>`).join(''), { cls: 'wa-pop-menu' });
+  p.onclick = async (e) => {
+    const b = e.target.closest('[data-k]');
+    if (!b) return;
+    fecharPopup();
+    const [k, , , patch] = itens.find((i) => i[0] === b.dataset.k);
+    const antes = { ...t };
+    Object.assign(t, Object.fromEntries(Object.entries(patch).map(([a, v]) => [a, v === true ? 1 : v === false ? 0 : v])));
+    W.atualizarNaoLidas(conversas); desenharLista();
+    if (t.id === abertaId && (k === 'naolida' && patch.unread_count || k === 'arquivar' && patch.archived)) go('/whatsapp');
+    try { await W.alterarConversa(t.id, patch); }
+    catch (err) { Object.assign(t, antes); desenharLista(); toast(err.message || 'Não foi possível alterar.', 'err'); }
+  };
 }
 
 async function carregarConversas() {
@@ -174,7 +263,16 @@ function desenharTopo() {
       ${osAbertas.slice(0, 3).map((o) => `<a class="btn btn-sm" href="/os/${o.numero}" title="${esc(o.equipamento || '')} — ${esc(o.status)}">${icon('screwdriver-wrench')} <span class="wa-rot">OS #</span>${o.numero}</a>`).join('')}
       ${W.isGrupo(t) ? '' : `<button class="btn btn-sm" id="waNovaOs" title="Nova OS">${icon('plus')}<span class="wa-rot"> Nova OS</span></button>`}
       ${!cli && !W.isGrupo(t) ? `<button class="icon-btn" id="waCadastrar" title="Cadastrar cliente">${icon('user-plus')}</button>` : ''}
+      ${W.isGrupo(t) ? '' : `<button class="icon-btn ${comFicha && telaLarga() ? 'ativo' : ''}" id="waFichaBtn" title="Painel do cliente">${icon('address-card')}</button>`}
+      <button class="icon-btn" id="waMenu" title="Mais opções">${icon('ellipsis-vertical')}</button>
     </div>`;
+  top.querySelector('#waMenu').onclick = (e) => menuConversa(aberta(), e.currentTarget);
+  top.querySelector('#waFichaBtn')?.addEventListener('click', () => {
+    if (telaLarga()) { comFicha = !comFicha; desenharTopo(); return; }
+    const m = modal({ title: 'Cliente', body: `<div class="wa-ficha-modal">${htmlFicha(aberta())}</div>` });
+    ligarFicha(m.el, m.close);
+  });
+  desenharFicha();
   top.querySelector('#waVoltar').onclick = () => go('/whatsapp');
   top.querySelector('#waNovaOs')?.addEventListener('click', () => {
     const c = clienteDa(t);
@@ -183,6 +281,65 @@ function desenharTopo() {
   });
   top.querySelector('#waCadastrar')?.addEventListener('click', () =>
     abrirFormCliente(dadosNovoCliente(t), () => { indiceClientes = null; desenharTopo(); desenharLista(); }));
+}
+
+// ---------- painel do cliente ----------
+const telaLarga = () => matchMedia('(min-width: 1180px)').matches;
+
+function htmlFicha(t) {
+  if (!t) return '';
+  const cli = clienteDa(t);
+  if (!cli) return `<div class="wa-vazio">${icon('user-plus')}<p>Este número não está no cadastro.</p><button class="btn btn-sm btn-primary" data-f="cadastrar">${icon('user-plus')} Cadastrar cliente</button></div>`;
+  const oss = DB.all('os').filter((o) => o.clienteId === cli.id).sort((a, b) => b.numero - a.numero);
+  const abertas = oss.filter(OS_ABERTAS), antigas = oss.filter((o) => !OS_ABERTAS(o)).slice(0, 5);
+  const vendas = DB.all('vendas').filter((v) => v.clienteId === cli.id).sort((a, b) => (b.numero || 0) - (a.numero || 0)).slice(0, 5);
+  const pend = DB.all('financeiro').filter((f) => f.clienteId === cli.id && f.tipo === 'Receita' && f.status !== 'Pago');
+  const devendo = pend.reduce((n, f) => n + (Number(f.valor) || 0), 0);
+  const linhaOS = (o) => `<div class="wa-f-os"><a href="/os/${o.numero}"><b>OS #${o.numero}</b><span>${esc(o.equipamento || '')}${o.marcaModelo ? ' ' + esc(o.marcaModelo) : ''}</span></a>
+      <div class="wa-f-os-l">${statusBadge(o.status)}<span class="mono">${money(totaisOS(o).total)}</span>
+      <button class="icon-btn" data-pdf="${esc(o.id)}" title="Enviar o PDF nesta conversa">${icon('file-pdf')}</button></div></div>`;
+  return `<div class="wa-f-cab">${avatar(t)}<div><strong>${esc(cli.nome)}</strong><small>${esc(fmtPhone(cli.telefone))}${cli.documento ? ' · ' + esc(cli.documento) : ''}</small>${cli.email ? `<small>${esc(cli.email)}</small>` : ''}</div></div>
+    <div class="wa-f-acoes"><a class="btn btn-sm" href="/clientes/${cli.id}">${icon('id-card')} Ficha</a><button class="btn btn-sm" data-f="os">${icon('plus')} Nova OS</button><button class="btn btn-sm" data-f="link" title="Pôr na mensagem o link de acompanhamento">${icon('link')} Link</button></div>
+    ${devendo > 0 ? `<div class="wa-f-alerta">${icon('circle-exclamation')} A receber: <b>${money(devendo)}</b> (${pend.length} ${pend.length > 1 ? 'lançamentos' : 'lançamento'})</div>` : ''}
+    <h5>OS abertas</h5>${abertas.length ? abertas.map(linhaOS).join('') : '<p class="muted wa-f-nada">Nenhuma.</p>'}
+    ${antigas.length ? `<h5>Últimas OS</h5>${antigas.map(linhaOS).join('')}` : ''}
+    ${vendas.length ? `<h5>Últimas compras</h5>${vendas.map((v) => `<div class="wa-f-venda"><span><b>#${v.numero}</b> ${fmtDate(v.data)}</span><span class="mono">${money(v.total)}</span></div>`).join('')}` : ''}`;
+}
+
+function ligarFicha(box, fechar = () => {}) {
+  box.onclick = async (e) => {
+    const t = aberta();
+    if (e.target.closest('a[href^="/"]')) { fechar(); return; }
+    const f = e.target.closest('[data-f]')?.dataset.f;
+    if (f === 'cadastrar') { fechar(); abrirFormCliente(dadosNovoCliente(t), () => { indiceClientes = null; desenharTopo(); desenharLista(); }); }
+    if (f === 'os') { fechar(); const c = clienteDa(t); if (c) abrirFormOS(null, c); }
+    if (f === 'link') { fechar(); aplicarModelo('Olá, {nome}! Por este link você acompanha seus serviços com a gente: {link}'); }
+    const pdf = e.target.closest('[data-pdf]');
+    if (pdf) {
+      const o = DB.get('os', pdf.dataset.pdf);
+      if (!o || !abertaId) return;
+      const id = abertaId;
+      pdf.disabled = true; pdf.innerHTML = icon('spinner fa-spin');
+      try {
+        await enviarPDFNoWhats(o, { ticketId: id });
+        toast(`PDF da OS #${o.numero} enviado.`);
+        fechar();
+        if (abertaId === id) { juntar(await W.listarMensagens(id, 0, 20).catch(() => [])); desenharMensagens({ rolarFim: true }); }
+      } catch (err) { toast(err.message || 'Não enviou o PDF.', 'err'); }
+      pdf.disabled = false; pdf.innerHTML = icon('file-pdf');
+    }
+  };
+}
+
+function desenharFicha() {
+  const wa = el?.querySelector('.wa');
+  const box = el?.querySelector('#waFicha');
+  if (!wa || !box) return;
+  const t = aberta();
+  const mostrar = !!t && !W.isGrupo(t) && comFicha && telaLarga();
+  wa.classList.toggle('com-ficha', mostrar);
+  box.innerHTML = mostrar ? htmlFicha(t) : '';
+  if (mostrar) ligarFicha(box);
 }
 
 const dadosNovoCliente = (t) => ({
@@ -208,8 +365,9 @@ function midia(m) {
 
 function bolha(m, grupo) {
   const eu = m.from_me === 1 || m.from_me === true;
+  const falhou = m.failed && m.id < 0 ? `<div class="wa-falhou">${icon('circle-exclamation')} Não enviada <button data-reenviar="${m.id}">${icon('rotate-right')} Tentar de novo</button><button data-descartar="${m.id}">Descartar</button></div>` : '';
   if (m.is_internal_note === 1 || m.is_internal_note === true) {
-    return `<div class="wa-nota" data-m="${m.id}">${icon('note-sticky')} <b>${esc(m.sender_name || 'Nota')}</b>: ${formatar(texto(m))}</div>`;
+    return `<div class="wa-nota" data-m="${m.id}">${icon('note-sticky')} <b>${esc(m.sender_name || 'Nota')}</b>: ${formatar(texto(m))}${m._enviando ? ' ' + icon('clock') : ''}</div>${falhou}`;
   }
   let corpo;
   if (m.deleted === 1 || m.deleted === true) corpo = `<div class="wa-txt wa-apagada">${icon('ban')} Mensagem apagada</div>`;
@@ -221,9 +379,9 @@ function bolha(m, grupo) {
   const cit = m.reply_to_body ? `<div class="wa-cit"><b>${esc(m.reply_to_sender || '')}</b>${esc(String(m.reply_to_body).slice(0, 160))}</div>` : '';
   const autor = grupo && !eu ? `<div class="wa-autor">${esc(m.sender_contact_name || m.sender_name || m.sender_phone || '')}</div>` : '';
   const reacoes = Array.isArray(m.reactions) && m.reactions.length ? `<div class="wa-reac">${m.reactions.map((r) => esc(r.emoji)).join('')}</div>` : '';
-  return `<div class="wa-msg ${eu ? 'eu' : ''} ${m.message_type === 'sticker' ? 'fig' : ''}" data-m="${m.id}">
+  return `<div class="wa-msg ${eu ? 'eu' : ''} ${m.message_type === 'sticker' ? 'fig' : ''} ${m._enviando ? 'enviando' : ''}" data-m="${m.id}">
     <div class="wa-bolha">${autor}${cit}${corpo}<span class="wa-meta">${m.starred ? icon('star') : ''}${hora(m.timestamp)}${ticks(m)}</span>
-      <button class="wa-resp" data-resp="${m.id}" title="Responder">${icon('reply')}</button></div>${reacoes}</div>`;
+      ${m.id > 0 ? `<button class="wa-resp" data-acoes="${m.id}" title="Responder, reagir…">${icon('chevron-down')}</button>` : ''}</div>${reacoes}${falhou}</div>`;
 }
 
 function desenharMensagens({ manterPosicao = false, rolarFim = false } = {}) {
@@ -260,18 +418,22 @@ async function abrirConversa(id) {
     <header class="wa-topo" id="waTopo"></header>
     <div class="wa-msgs" id="waMsgs"><div class="wa-vazio">${icon('spinner fa-spin')}</div></div>
     <div class="wa-respondendo hidden" id="waResp"></div>
-    <form class="wa-comp" id="waComp">
+    <form class="wa-comp ${modoNota ? 'nota' : ''}" id="waComp">
+      <button type="button" class="icon-btn" id="waEmoji" title="Emojis">${icon('face-smile')}</button>
       <label class="icon-btn" title="Anexar arquivo">${icon('paperclip')}<input type="file" id="waArq" multiple hidden></label>
-      <button type="button" class="icon-btn" id="waModelos" title="Mensagens prontas">${icon('bolt')}</button>
-      <textarea id="waTexto" rows="1" placeholder="Digite uma mensagem"></textarea>
-      <button class="wa-enviar" title="Enviar (Enter)">${icon('paper-plane')}</button>
+      <button type="button" class="icon-btn" id="waModelos" title="Mensagens prontas (ou digite /)">${icon('bolt')}</button>
+      <button type="button" class="icon-btn ${modoNota ? 'ativo' : ''}" id="waNota" title="Nota interna (o cliente não vê)">${icon('note-sticky')}</button>
+      <textarea id="waTexto" rows="1" placeholder="${modoNota ? 'Nota interna — só a equipe vê' : 'Digite uma mensagem ou / para respostas prontas'}"></textarea>
+      <div class="wa-grav" id="waGrav"></div>
+      <button type="button" class="wa-enviar" id="waMic" title="Gravar áudio">${icon('microphone')}</button>
+      <button class="wa-enviar" id="waEnv" title="Enviar (Enter)">${icon('paper-plane')}</button>
     </form>`;
   desenharTopo();
   desenharLista();
   ligarConversa();
   const ta = el.querySelector('#waTexto');
   ta.value = rascunhos.get(id) || '';
-  autoAltura(ta);
+  autoAltura(ta); trocarBotao();
   if (matchMedia('(min-width: 900px)').matches) ta.focus();
   try {
     const lista = await W.listarMensagens(id);
@@ -322,32 +484,55 @@ function mostrarResposta() {
   box.querySelector('#waCancResp').onclick = () => { respondendo = null; mostrarResposta(); };
 }
 
+// Mostra a mensagem na hora e envia; se falhar, fica com "Tentar de novo"
+async function despachar(temp) {
+  const id = temp.ticket_id, e = temp._envio;
+  temp.failed = false; temp._enviando = true;
+  if (abertaId === id) desenharMensagens({ rolarFim: true });
+  try {
+    const r = e.arquivo
+      ? await W.enviarArquivo(id, { kind: e.kind, dataUrl: await lerArquivo(e.arquivo), mimeType: e.mime, fileName: e.arquivo.name, caption: e.caption, replyTo: e.replyId })
+      : await W.enviarTexto(id, e.txt, e.replyId, { nota: e.nota });
+    const real = r?.message || (r?.id && r?.ticket_id ? r : null);
+    msgs = msgs.filter((m) => m.id !== temp.id);
+    if (temp._blobUrl) setTimeout(() => URL.revokeObjectURL(temp._blobUrl), 120000);
+    if (abertaId === id) {
+      juntar(real ? [real] : await W.listarMensagens(id, 0, 20).catch(() => []));
+      desenharMensagens({ rolarFim: true });
+    }
+    recarregarLista();
+  } catch (err) {
+    temp.failed = true; temp._enviando = false;
+    if (abertaId === id) desenharMensagens();
+    toast(err.message || 'Mensagem não enviada.', 'err');
+  }
+}
+
 async function enviar() {
   const ta = el.querySelector('#waTexto');
   const txt = ta.value.trim();
   if (!txt || !abertaId) return;
-  const id = abertaId;
   const resp = respondendo;
-  // Mostra na hora; o servidor confirma pelo tempo real
-  const temp = { id: -Date.now(), ticket_id: id, from_me: 1, ack: 0, message_type: 'text', raw_body: txt, timestamp: Math.floor(Date.now() / 1000), reply_to_body: resp ? texto(resp) : null, reply_to_sender: resp ? (resp.from_me ? 'Você' : resp.sender_name) : null };
+  const temp = {
+    id: -Date.now(), ticket_id: abertaId, from_me: 1, ack: 0, message_type: 'text', raw_body: txt, timestamp: Math.floor(Date.now() / 1000),
+    is_internal_note: modoNota ? 1 : 0, sender_name: modoNota ? state.user?.nome : undefined,
+    reply_to_body: resp ? texto(resp) : null, reply_to_sender: resp ? (resp.from_me ? 'Você' : resp.sender_name) : null,
+    _envio: { txt, replyId: resp?.id > 0 ? resp.id : undefined, nota: modoNota },
+  };
   msgs.push(temp);
-  ta.value = ''; autoAltura(ta); rascunhos.delete(id);
+  ta.value = ''; autoAltura(ta); trocarBotao(); rascunhos.delete(abertaId);
   respondendo = null; mostrarResposta();
-  desenharMensagens({ rolarFim: true });
-  try {
-    const r = await W.enviarTexto(id, txt, resp?.id > 0 ? resp.id : undefined);
-    const real = r?.message || (r?.id && r?.ticket_id ? r : null);
-    msgs = msgs.filter((m) => m.id !== temp.id);
-    if (real) juntar([real]);
-    else { const lista = await W.listarMensagens(id, 0, 20); juntar(lista); }
-    if (abertaId === id) desenharMensagens({ rolarFim: true });
-    recarregarLista();
-  } catch (e) {
-    temp.failed = true;
-    if (abertaId === id) desenharMensagens();
-    toast(e.message || 'Mensagem não enviada.', 'err');
-    if (!ta.value) { ta.value = txt; autoAltura(ta); }
-  }
+  despachar(temp);
+}
+
+const tipoArquivo = (f) => (f.type.startsWith('image/') && !/gif|svg/.test(f.type) ? 'image' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'audio' : 'attachment');
+function tempArquivo(id, f, { kind = tipoArquivo(f), caption = '', n = 0 } = {}) {
+  const url = URL.createObjectURL(f);
+  return {
+    id: -(Date.now() * 10 + n), ticket_id: id, from_me: 1, ack: 0, message_type: kind, media_url: url, mime_type: f.type, attachment_name: f.name,
+    raw_body: caption, timestamp: Math.floor(Date.now() / 1000), _blobUrl: url,
+    _envio: { arquivo: f, kind, mime: f.type || 'application/octet-stream', caption },
+  };
 }
 
 const lerArquivo = (f) => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(f); });
@@ -357,7 +542,6 @@ async function enviarArquivos(files) {
   const lista = [...files].slice(0, 10);
   const grande = lista.find((f) => f.size > 60 * 1024 * 1024);
   if (grande) { toast(`"${grande.name}" passa de 60 MB.`, 'err'); return; }
-  const imgs = lista.filter((f) => f.type.startsWith('image/'));
   const m = modal({
     title: lista.length > 1 ? `Enviar ${lista.length} arquivos` : 'Enviar arquivo',
     body: `<div class="wa-envio">${lista.map((f) => f.type.startsWith('image/')
@@ -366,7 +550,6 @@ async function enviarArquivos(files) {
       <label class="field full" style="margin-top:12px"><span>Legenda ${lista.length > 1 ? '(vai na primeira)' : ''}</span><input id="waLeg" placeholder="Opcional"></label>`,
     foot: `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok>${icon('paper-plane')} Enviar</button>`,
   });
-  void imgs;
   const leg = m.el.querySelector('#waLeg');
   leg.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); m.el.querySelector('[data-ok]').click(); } });
   m.el.querySelector('[data-ok]').onclick = async (ev) => {
@@ -374,54 +557,157 @@ async function enviarArquivos(files) {
     const id = abertaId;
     const caption = leg.value.trim();
     m.close();
-    for (const [i, f] of lista.entries()) {
-      const kind = f.type.startsWith('image/') && !/gif|svg/.test(f.type) ? 'image' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'audio' : 'attachment';
-      const aviso = toast(`Enviando ${f.name}…`, 'info');
-      void aviso;
-      try {
-        await W.enviarArquivo(id, { kind, dataUrl: await lerArquivo(f), mimeType: f.type || 'application/octet-stream', fileName: f.name, caption: i === 0 ? caption : '' });
-      } catch (e) { toast(`${f.name}: ${e.message}`, 'err'); }
-    }
-    if (abertaId === id) { juntar(await W.listarMensagens(id, 0, 20).catch(() => [])); desenharMensagens({ rolarFim: true }); }
-    recarregarLista();
+    const temps = lista.map((f, i) => tempArquivo(id, f, { caption: i === 0 ? caption : '', n: i }));
+    if (abertaId === id) msgs.push(...temps);
+    for (const t of temps) await despachar(t);
   };
 }
 
-// Mensagens prontas: as mais usadas na assistência, com o nome do cliente
-function modelos() {
+// ---------- mensagens prontas (Configurações › WhatsApp) ----------
+async function aplicarModelo(modelo) {
   const t = aberta();
   const cli = clienteDa(t);
-  const nome = String(cli?.nome || t?.contact_name || '').split(' ')[0];
-  const emp = DB.get('config', 'empresa') || {};
-  const loja = emp.nome_fantasia || 'Patrick Fernando Tecnologia';
   const os = cli ? DB.all('os').filter((o) => o.clienteId === cli.id && OS_ABERTAS(o)).sort((a, b) => b.numero - a.numero)[0] : null;
-  const lista = [
-    ['Saudação', `Olá${nome ? `, ${nome}` : ''}! Aqui é da ${loja}. Como posso ajudar?`],
-    ['Recebemos o aparelho', os ? `${nome ? nome + ', r' : 'R'}ecebemos seu ${os.equipamento || 'aparelho'} (OS #${os.numero}). Vamos analisar e já te passo o orçamento.` : `Recebemos seu aparelho. Vamos analisar e já te passo o orçamento.`],
-    ['Aparelho pronto', os ? `Boa notícia${nome ? `, ${nome}` : ''}! Seu ${os.equipamento || 'aparelho'} (OS #${os.numero}) está pronto para retirada.` : `Boa notícia${nome ? `, ${nome}` : ''}! Seu aparelho está pronto para retirada.`],
-    ['Horário', emp.horario ? `Nosso horário: ${emp.horario}.` : 'Atendemos de segunda a sexta, das 8h às 18h, e sábado das 8h às 12h.'],
-    ['Endereço', emp.endereco ? `Nosso endereço: ${emp.endereco}${emp.cidade ? ` — ${emp.cidade}` : ''}.` : 'Nosso endereço: '],
-    ['Aguarde', 'Só um instante, por favor, que já te respondo.'],
-    ['Obrigado', `Obrigado pela preferência${nome ? `, ${nome}` : ''}! Qualquer coisa é só chamar.`],
-  ];
+  const ctx = await M.contexto({ cliente: cli, os, nomeContato: t?.contact_name_source === 'whatsapp_number' ? '' : t?.contact_name }, modelo);
+  const ta = el?.querySelector('#waTexto');
+  if (!ta) return;
+  ta.value = M.preencher(modelo, ctx);
+  autoAltura(ta); trocarBotao(); ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+
+function modelos() {
+  const lista = M.modelos();
   const m = modal({
     title: 'Mensagens prontas',
-    body: `<div class="wa-modelos">${lista.map(([t2, txt], i) => `<button class="wa-modelo" data-i="${i}"><strong>${esc(t2)}</strong><span>${esc(txt)}</span></button>`).join('')}</div>`,
+    body: `<div class="wa-modelos">${lista.map((x, i) => `<button class="wa-modelo" data-i="${i}"><strong>${esc(x.titulo)}</strong><span>${esc(x.texto)}</span></button>`).join('')}</div>
+      <p class="muted" style="margin-bottom:0">Dica: digite <b>/</b> no campo de mensagem. Para editar a lista: Configurações › WhatsApp.</p>`,
   });
-  m.el.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => {
-    const ta = el.querySelector('#waTexto');
-    ta.value = lista[b.dataset.i][1];
-    autoAltura(ta); m.close(); ta.focus();
-    ta.setSelectionRange(ta.value.length, ta.value.length);
-  }));
+  m.el.querySelectorAll('[data-i]').forEach((b) => (b.onclick = () => { m.close(); aplicarModelo(lista[b.dataset.i].texto); }));
+}
+
+// "/" no começo do campo: lista as mensagens prontas que combinam
+function sugerirModelos(ta) {
+  const v = ta.value;
+  const aberto = popAtual?.classList.contains('wa-pop-barra');
+  if (!/^\/[^\n]*$/.test(v)) { if (aberto) fecharPopup(); return; }
+  const q = norm(v.slice(1));
+  const l = M.modelos().filter((x) => norm(`${x.titulo} ${x.texto}`).includes(q)).slice(0, 8);
+  if (!l.length) { fecharPopup(); return; }
+  const p = popup(ta, l.map((x, i) => `<button data-i="${i}" class="${i ? '' : 'sel'}"><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span></button>`).join(''), { acima: true, cls: 'wa-pop-barra' });
+  p._lista = l;
+  p.onmousedown = (e) => e.preventDefault(); // não tira o foco do campo
+  p.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) { fecharPopup(); aplicarModelo(l[b.dataset.i].texto); } };
+}
+function teclaBarra(e) {
+  const p = popAtual;
+  if (!p?.classList.contains('wa-pop-barra')) return false;
+  const bs = [...p.querySelectorAll('[data-i]')];
+  let i = bs.findIndex((b) => b.classList.contains('sel'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    bs[i]?.classList.remove('sel');
+    i = (i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length;
+    bs[i].classList.add('sel'); bs[i].scrollIntoView({ block: 'nearest' });
+    return true;
+  }
+  if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); fecharPopup(); aplicarModelo(p._lista[Math.max(0, i)].texto); return true; }
+  if (e.key === 'Escape') { e.preventDefault(); fecharPopup(); return true; }
+  return false;
+}
+
+// ---------- áudio ----------
+function trocarBotao() {
+  const ta = el?.querySelector('#waTexto');
+  if (!ta) return;
+  const vazio = !ta.value.trim() && !modoNota;
+  el.querySelector('#waMic').hidden = !vazio;
+  el.querySelector('#waEnv').hidden = vazio;
+}
+
+function mostrarGravacao() {
+  const comp = el?.querySelector('#waComp');
+  if (!comp) return;
+  comp.classList.toggle('gravando', !!gravador);
+  const box = comp.querySelector('#waGrav');
+  if (!gravador) { box.innerHTML = ''; return; }
+  const seg = Math.floor((Date.now() - gravador.inicio) / 1000);
+  if (!box.firstChild) {
+    box.innerHTML = `<button type="button" class="icon-btn" data-g="cancelar" title="Descartar">${icon('trash')}</button><span class="wa-grav-t"><i class="wa-rec"></i><b></b></span><button type="button" class="wa-enviar" data-g="enviar" title="Enviar áudio">${icon('paper-plane')}</button>`;
+    box.onclick = (e) => { const g = e.target.closest('[data-g]')?.dataset.g; if (g === 'cancelar') gravador?.cancelar(); if (g === 'enviar') gravador?.parar(); };
+  }
+  box.querySelector('b').textContent = `${Math.floor(seg / 60)}:${String(seg % 60).padStart(2, '0')}`;
+}
+
+async function gravar() {
+  if (gravador || !abertaId) return;
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') { toast('Este navegador não grava áudio.', 'err'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { toast('Libere o microfone no navegador para gravar.', 'err'); return; }
+  const mime = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((x) => MediaRecorder.isTypeSupported(x)) || '';
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+  const partes = [], id = abertaId, resp = respondendo;
+  let cancelado = false;
+  rec.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
+  rec.onstop = () => {
+    stream.getTracks().forEach((t) => t.stop());
+    clearInterval(g.timer);
+    const curto = Date.now() - g.inicio < 800;
+    gravador = null; mostrarGravacao();
+    if (cancelado || !partes.length) return;
+    if (curto) { toast('Segure um pouco mais para gravar.', 'info'); return; }
+    const tipo = (rec.mimeType || mime || 'audio/webm').split(';')[0];
+    const f = new File([new Blob(partes, { type: tipo })], `audio.${tipo.includes('ogg') ? 'ogg' : tipo.includes('mp4') ? 'm4a' : 'webm'}`, { type: tipo });
+    const temp = tempArquivo(id, f, { kind: 'audio' });
+    if (resp?.id > 0) { temp._envio.replyId = resp.id; respondendo = null; mostrarResposta(); }
+    if (abertaId === id) msgs.push(temp);
+    despachar(temp);
+  };
+  const g = gravador = { inicio: Date.now(), cancelar() { cancelado = true; rec.stop(); }, parar() { rec.stop(); }, timer: setInterval(mostrarGravacao, 500) };
+  rec.start();
+  mostrarGravacao();
+}
+
+// ---------- ações da mensagem: reagir, responder, copiar, apagar ----------
+function acoesMensagem(m, alvo) {
+  if (!m) return;
+  const eu = m.from_me === 1 || m.from_me === true;
+  const apagada = m.deleted === 1 || m.deleted === true;
+  const nota = m.is_internal_note === 1 || m.is_internal_note === true;
+  const minha = (m.reactions || []).find((r) => r.from_me === 1 || r.from_me === true)?.emoji;
+  const p = popup(alvo, `${m.id > 0 && !apagada && !nota ? `<div class="wa-pop-reac">${REACOES.map((e) => `<button data-r="${e}" class="${e === minha ? 'sel' : ''}">${e}</button>`).join('')}</div>` : ''}
+    ${nota ? '' : `<button data-a="responder">${icon('reply')} Responder</button>`}
+    ${texto(m) && !apagada ? `<button data-a="copiar">${icon('copy')} Copiar</button>` : ''}
+    ${eu && m.id > 0 && !apagada && !nota ? `<button data-a="apagar" class="perigo">${icon('trash')} Apagar para todos</button>` : ''}`, { cls: 'wa-pop-menu' });
+  p.onclick = async (e) => {
+    const r = e.target.closest('[data-r]')?.dataset.r;
+    const a = e.target.closest('[data-a]')?.dataset.a;
+    if (!r && !a) return;
+    fecharPopup();
+    const ta = el?.querySelector('#waTexto');
+    if (r) {
+      const emoji = r === minha ? '' : r;
+      const antes = m.reactions;
+      m.reactions = [...(m.reactions || []).filter((x) => !(x.from_me === 1 || x.from_me === true)), ...(emoji ? [{ emoji, from_me: 1 }] : [])];
+      desenharMensagens();
+      try { await W.reagir(m.id, emoji); } catch (err) { m.reactions = antes; desenharMensagens(); toast(err.message || 'Não reagiu.', 'err'); }
+    } else if (a === 'responder') { respondendo = m; mostrarResposta(); ta?.focus(); }
+    else if (a === 'copiar') { navigator.clipboard?.writeText(texto(m).replace(/^\*[^*\n]+\*:\n/, '')).then(() => toast('Copiado.')); }
+    else if (a === 'apagar') {
+      if (!(await confirmar('Apagar esta mensagem para todos? O cliente também deixa de ver.', { ok: 'Apagar' }))) return;
+      try { await W.apagarMensagem(m.id); m.deleted = 1; desenharMensagens(); } catch (err) { toast(err.message || 'Não foi possível apagar.', 'err'); }
+    }
+  };
 }
 
 function ligarConversa() {
   const form = el.querySelector('#waComp');
   const ta = el.querySelector('#waTexto');
   form.onsubmit = (e) => { e.preventDefault(); enviar(); };
-  ta.addEventListener('input', () => autoAltura(ta));
+  ta.addEventListener('input', () => { autoAltura(ta); trocarBotao(); sugerirModelos(ta); });
   ta.addEventListener('keydown', (e) => {
+    if (teclaBarra(e)) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); enviar(); }
     if (e.key === 'Escape' && respondendo) { respondendo = null; mostrarResposta(); }
   });
@@ -431,11 +717,28 @@ function ligarConversa() {
   });
   el.querySelector('#waArq').onchange = (e) => { enviarArquivos(e.target.files); e.target.value = ''; };
   el.querySelector('#waModelos').onclick = modelos;
+  el.querySelector('#waMic').onclick = gravar;
+  el.querySelector('#waNota').onclick = (e) => {
+    modoNota = !modoNota;
+    e.currentTarget.classList.toggle('ativo', modoNota);
+    form.classList.toggle('nota', modoNota);
+    ta.placeholder = modoNota ? 'Nota interna — só a equipe vê' : 'Digite uma mensagem ou / para respostas prontas';
+    trocarBotao(); ta.focus();
+  };
+  el.querySelector('#waEmoji').onclick = (e) => {
+    const p = popup(e.currentTarget, EMOJIS.map((x) => `<button type="button">${x}</button>`).join(''), { acima: true, cls: 'wa-pop-emoji' });
+    p.onmousedown = (ev) => ev.preventDefault();
+    p.onclick = (ev) => { const b = ev.target.closest('button'); if (b) inserirNoCursor(ta, b.textContent); };
+  };
   const box = el.querySelector('#waMsgs');
   box.addEventListener('scroll', () => { if (box.scrollTop < 80) carregarAntigas(); });
   box.addEventListener('click', async (e) => {
-    const r = e.target.closest('[data-resp]');
-    if (r) { respondendo = msgs.find((m) => String(m.id) === r.dataset.resp) || null; mostrarResposta(); ta.focus(); return; }
+    const ac = e.target.closest('[data-acoes]');
+    if (ac) { acoesMensagem(msgs.find((m) => String(m.id) === ac.dataset.acoes), ac); return; }
+    const re = e.target.closest('[data-reenviar]');
+    if (re) { const t = msgs.find((m) => String(m.id) === re.dataset.reenviar); if (t) despachar(t); return; }
+    const de = e.target.closest('[data-descartar]');
+    if (de) { msgs = msgs.filter((m) => String(m.id) !== de.dataset.descartar); desenharMensagens(); return; }
     const v = e.target.closest('[data-ver]');
     if (v && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
@@ -452,6 +755,24 @@ function ligarConversa() {
       } catch (e2) { md.innerHTML = `${icon('triangle-exclamation')} ${esc(e2.message)}`; }
     }
   });
+  // Botão direito (ou toque longo no celular): menu da mensagem
+  box.addEventListener('contextmenu', (e) => {
+    const b = e.target.closest('[data-m]');
+    if (!b || e.target.closest('a,video,audio')) return;
+    const m = msgs.find((x) => String(x.id) === b.dataset.m);
+    if (!m) return;
+    e.preventDefault();
+    acoesMensagem(m, { x: e.clientX, y: e.clientY });
+  });
+  // Toque longo no celular (o iPhone não dispara contextmenu)
+  let toque = null;
+  box.addEventListener('touchstart', (e) => {
+    const b = e.target.closest('[data-m]');
+    if (!b || e.touches.length > 1 || e.target.closest('a,video,audio,button')) return;
+    const t0 = e.touches[0];
+    toque = setTimeout(() => { toque = null; const m = msgs.find((x) => String(x.id) === b.dataset.m); if (m) { navigator.vibrate?.(15); acoesMensagem(m, { x: t0.clientX, y: t0.clientY }); } }, 480);
+  }, { passive: true });
+  for (const ev of ['touchend', 'touchmove', 'touchcancel']) box.addEventListener(ev, () => { clearTimeout(toque); toque = null; }, { passive: true });
   // Toque duplo na mensagem: responder (no celular não há botão ao passar o mouse)
   box.addEventListener('dblclick', (e) => {
     const b = e.target.closest('[data-m]');
@@ -512,8 +833,10 @@ function ligarTempoReal() {
       desenharMensagens();
       if (!m.from_me) marcarLidaSePreciso();
     }
+    W.atualizarNaoLidas(conversas);
     desenharLista();
-    recarregarLista();
+    // Com os dados da conversa no evento não precisa baixar a lista toda
+    if (!p.ticket || !conversas.some((t) => t.id === m.ticket_id)) recarregarLista();
   }));
   offs.push(W.on('message_updated', (p) => {
     if (p?.ticket_id !== abertaId || typeof p.id !== 'number') return;
@@ -549,7 +872,43 @@ function mostrarEstado(p) {
   const st = String(p.status || p.state || '').toUpperCase();
   const ok = st === 'CONNECTED' || st === 'OPEN';
   b.classList.toggle('hidden', ok || !st);
-  b.innerHTML = ok ? '' : `${icon('triangle-exclamation')} O WhatsApp está desconectado no Morgana. Conecte o número lá (QR Code) para voltar a enviar e receber.`;
+  b.innerHTML = ok ? '' : `<span>${icon('triangle-exclamation')} O WhatsApp da loja está desconectado.</span><button class="btn btn-sm" id="waConectar">${icon('qrcode')} Conectar</button>`;
+  b.querySelector('#waConectar')?.addEventListener('click', conectarWhats);
+}
+
+// Lê o QR Code aqui mesmo (atualiza sozinho até conectar)
+function conectarWhats() {
+  const m = modal({
+    title: 'Conectar o WhatsApp da loja',
+    body: `<div class="wa-qr" id="qrBox">${icon('spinner fa-spin')} Buscando o QR Code…</div>
+      <ol class="muted wa-qr-passos"><li>No celular da loja, abra o WhatsApp.</li><li>Toque em <b>⋮ › Aparelhos conectados › Conectar um aparelho</b>.</li><li>Aponte a câmera para o código.</li></ol>`,
+    foot: `<button class="btn" id="qrNovo">${icon('rotate')} Gerar outro código</button><button class="btn btn-primary" data-close>Fechar</button>`,
+  });
+  const box = m.el.querySelector('#qrBox');
+  let timer = null;
+  const ver = async () => {
+    if (!document.body.contains(m.el)) return;
+    const s2 = await W.estadoWhats();
+    if (!document.body.contains(m.el)) return;
+    const st = String(s2?.status || s2?.state || '').toUpperCase();
+    if (st === 'CONNECTED' || st === 'OPEN') {
+      box.innerHTML = `<div class="wa-qr-ok">${icon('circle-check')} Conectado!</div>`;
+      mostrarEstado(s2); recarregarLista();
+      setTimeout(m.close, 1500);
+      return;
+    }
+    const qr = typeof s2?.qr === 'string' && s2.qr.startsWith('data:image') ? s2.qr : null;
+    box.innerHTML = qr ? `<img src="${qr}" alt="QR Code do WhatsApp">` : `${icon('spinner fa-spin')} Aguardando o código${st ? ` (${esc(st.toLowerCase())})` : ''}…`;
+    timer = setTimeout(ver, 4000);
+  };
+  ver();
+  const novo = m.el.querySelector('#qrNovo');
+  novo.onclick = async () => {
+    novo.disabled = true;
+    try { await W.novoQr(); clearTimeout(timer); box.innerHTML = `${icon('spinner fa-spin')} Gerando…`; setTimeout(ver, 1500); }
+    catch (e) { toast(e.message || 'Não foi possível gerar outro código.', 'err'); }
+    setTimeout(() => (novo.disabled = false), 5000);
+  };
 }
 
 // Abre a conversa pedida por outra tela: /whatsapp?tel=...&texto=...&nome=...
@@ -595,13 +954,23 @@ export default {
       </aside>
       <section class="wa-conversa" id="waConversa">
         <div class="wa-boas">${icon('comments')}<h2>WhatsApp da loja</h2><p>Escolha uma conversa ao lado ou comece uma nova.<br>Mensagens chegam aqui em tempo real.</p></div>
-      </section></div>`;
+      </section>
+      <aside class="wa-ficha" id="waFicha"></aside></div>`;
     const marcarAba = () => el.querySelectorAll('[data-aba]').forEach((b) => b.classList.toggle('ativo', b.dataset.aba === aba));
     marcarAba();
     el.querySelectorAll('[data-aba]').forEach((b) => (b.onclick = () => { aba = b.dataset.aba; marcarAba(); desenharLista(); }));
-    el.querySelector('#waBusca').oninput = (ev) => { busca = ev.target.value; desenharLista(); };
+    el.querySelector('#waBusca').oninput = (ev) => { busca = ev.target.value; desenharLista(); buscarNasMensagens(); };
     el.querySelector('#waNovo').onclick = novaConversa;
     el.querySelector('#waLista').onclick = (ev) => { const b = ev.target.closest('[data-t]'); if (b) go(`/whatsapp/${b.dataset.t}`); };
+    el.querySelector('#waLista').oncontextmenu = (ev) => {
+      const b = ev.target.closest('[data-t]:not(.wa-achada)');
+      if (!b) return;
+      ev.preventDefault();
+      menuConversa(conversas.find((t) => String(t.id) === b.dataset.t), { x: ev.clientX, y: ev.clientY });
+    };
+    const aoRedimensionar = () => desenharFicha();
+    addEventListener('resize', aoRedimensionar);
+    offs.push(() => removeEventListener('resize', aoRedimensionar));
     desenharLista();
     ligarTempoReal();
     W.conectarTempoReal();
@@ -619,17 +988,23 @@ export default {
     if (id && id !== abertaId) abrirConversa(id);
     else if (!id && abertaId) {
       rascunhos.set(abertaId, el.querySelector('#waTexto')?.value || '');
+      gravador?.cancelar(); fecharPopup();
       abertaId = null; msgs = [];
-      el.querySelector('.wa').classList.remove('com-conversa');
+      el.querySelector('.wa').classList.remove('com-conversa', 'com-ficha');
+      el.querySelector('#waFicha').innerHTML = '';
       el.querySelector('#waConversa').innerHTML = `<div class="wa-boas">${icon('comments')}<h2>WhatsApp da loja</h2><p>Escolha uma conversa ao lado ou comece uma nova.</p></div>`;
       desenharLista();
     }
   },
   unmount() {
     if (abertaId) rascunhos.set(abertaId, el?.querySelector('#waTexto')?.value || '');
+    gravador?.cancelar(); fecharPopup();
     offs.forEach((f) => f()); offs = [];
     clearTimeout(timerLista);
     el = null; abertaId = null; msgs = [];
   },
-  refresh(name) { if (name === 'clientes' || name === 'os') { indiceClientes = null; desenharLista(); desenharTopo(); } },
+  refresh(name) {
+    if (name === 'clientes' || name === 'os') { indiceClientes = null; desenharLista(); desenharTopo(); }
+    else if (name === 'vendas' || name === 'financeiro') desenharFicha();
+  },
 };

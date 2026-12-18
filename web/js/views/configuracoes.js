@@ -3,6 +3,7 @@ import { esc, icon, formFields, readForm, toast, formModal, modal, fmtPhone, bad
 import { state, isAdmin } from '../state.js';
 import { pixPayload, validarChave, normalizarChave } from '../pix.js';
 import { qrPNG } from '../qr.js';
+import { MODELOS_PADRAO, AVISOS_PADRAO, VARIAVEIS } from '../whats-modelos.js';
 
 const CAMPOS_EMPRESA = [
   { name: 'nome_fantasia', label: 'Nome fantasia', required: true },
@@ -88,6 +89,52 @@ function novoUsuario() {
   });
 }
 
+// WhatsApp: assinatura, mensagens prontas e avisos automáticos de status (config/whatsapp)
+function configurarWhats() {
+  const cfg = DB.get('config', 'whatsapp') || {};
+  let lista = (Array.isArray(cfg.modelos) && cfg.modelos.length ? cfg.modelos : MODELOS_PADRAO).map((x) => ({ ...x }));
+  const avisos = { ...AVISOS_PADRAO, ...(cfg.avisos || {}) };
+  const ligados = { ...(cfg.avisosLigados || {}) };
+  const pode = isAdmin();
+  const m = modal({
+    title: 'WhatsApp',
+    size: 'lg',
+    body: `<label class="wa-cfg-check"><input type="checkbox" id="cAssinar" ${cfg.assinar === false ? '' : 'checked'}> <span><b>Assinar as mensagens com o nome de quem atende</b><small>Desligado, assina com o nome da empresa.</small></span></label>
+      <h4 class="wa-cfg-h">${icon('bolt')} Mensagens prontas</h4>
+      <p class="muted wa-cfg-p">No atendimento, digite <b>/</b> no campo de mensagem ou use o raio. Variáveis: ${VARIAVEIS.map((v) => `<code>{${v}}</code>`).join(' ')}</p>
+      <div id="cModelos" class="wa-cfg-lista"></div>
+      <button class="btn btn-sm" id="cAdd" type="button">${icon('plus')} Nova mensagem</button>
+      <h4 class="wa-cfg-h">${icon('robot')} Avisos automáticos da OS</h4>
+      <p class="muted wa-cfg-p">Ligado, o cliente recebe a mensagem assim que a OS muda para o status.</p>
+      <div class="wa-cfg-lista">${Object.keys(AVISOS_PADRAO).map((st) => `<div class="wa-cfg-item">
+        <label class="wa-cfg-check"><input type="checkbox" data-lig="${esc(st)}" ${ligados[st] ? 'checked' : ''}> <b>${esc(st)}</b></label>
+        <textarea rows="3" data-aviso="${esc(st)}">${esc(avisos[st])}</textarea></div>`).join('')}</div>`,
+    foot: `<button class="btn" type="button" id="cPadrao">Restaurar padrão</button><span style="flex:1"></span><button class="btn" data-close>Cancelar</button><button class="btn btn-primary" data-ok ${pode ? '' : 'disabled title="Somente administradores"'}>${icon('check')} Salvar</button>`,
+  });
+  const box = m.el.querySelector('#cModelos');
+  const ler = () => { lista = [...box.querySelectorAll('.wa-cfg-item')].map((it) => ({ titulo: it.querySelector('input').value.trim(), texto: it.querySelector('textarea').value.trim() })); };
+  const desenhar = () => {
+    box.innerHTML = lista.map((x, i) => `<div class="wa-cfg-item"><div class="wa-cfg-linha"><input placeholder="Título" value="${esc(x.titulo)}"><button class="icon-btn" type="button" data-del="${i}" title="Remover">${icon('trash')}</button></div><textarea rows="2" placeholder="Texto">${esc(x.texto)}</textarea></div>`).join('');
+  };
+  desenhar();
+  box.onclick = (e) => { const b = e.target.closest('[data-del]'); if (b) { ler(); lista.splice(Number(b.dataset.del), 1); desenhar(); } };
+  m.el.querySelector('#cAdd').onclick = () => { ler(); lista.push({ titulo: '', texto: '' }); desenhar(); box.lastElementChild?.querySelector('input').focus(); };
+  m.el.querySelector('#cPadrao').onclick = () => {
+    lista = MODELOS_PADRAO.map((x) => ({ ...x })); desenhar();
+    m.el.querySelectorAll('[data-aviso]').forEach((t) => (t.value = AVISOS_PADRAO[t.dataset.aviso]));
+  };
+  m.el.querySelector('[data-ok]').onclick = async () => {
+    if (!pode) return;
+    ler();
+    const modelos = lista.filter((x) => x.titulo && x.texto);
+    const av = {}; m.el.querySelectorAll('[data-aviso]').forEach((t) => (av[t.dataset.aviso] = t.value.trim()));
+    const lig = {}; m.el.querySelectorAll('[data-lig]').forEach((c) => (lig[c.dataset.lig] = c.checked));
+    await DB.put('config', 'whatsapp', { assinar: m.el.querySelector('#cAssinar').checked, modelos, avisos: av, avisosLigados: lig });
+    toast('Configurações do WhatsApp salvas.');
+    m.close();
+  };
+}
+
 export default {
   title: 'Configurações',
   mount(e) {
@@ -111,6 +158,9 @@ export default {
               <div id="pixPrev" class="pix-prev"></div>
               <div class="actions" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-primary" ${isAdmin() ? '' : 'disabled title="Somente administradores"'}>${icon('check')} Salvar Pix</button></div>
             </form></div>
+          <div class="card"><div class="card-head"><h3><i class="fa-brands fa-whatsapp"></i> WhatsApp</h3></div><div class="card-body">
+            <p class="muted" style="margin-top:0">Mensagens prontas, avisos automáticos quando a OS muda de status e assinatura das mensagens.</p>
+            <button class="btn btn-block" id="cfgWhats">${icon('sliders')} Configurar</button></div></div>
           <div class="card"><div class="card-head"><h3>${icon('users-gear')} Usuários</h3>${isAdmin() ? `<button class="btn btn-sm" id="novoU">${icon('plus')} Novo</button>` : ''}</div><div id="usuarios"></div></div>
           <div class="card"><div class="card-head"><h3>${icon('database')} Backup</h3></div><div class="card-body">
             <p class="muted" style="margin-top:0">Uma cópia completa (com fotos) é feita sozinha todo dia de madrugada e guardada por 30 dias fora do Firebase. Aqui você baixa na hora os dados (clientes, OS, vendas, financeiro…) em um arquivo JSON.</p>
@@ -145,6 +195,7 @@ export default {
     el.querySelector('#novoU')?.addEventListener('click', novoUsuario);
     el.querySelector('#usuarios').onclick = (ev) => { const b = ev.target.closest('[data-edit]'); if (b) editarUsuario(DB.get('usuarios', b.dataset.edit)); };
     el.querySelector('#conta').onclick = abrirMinhaConta;
+    el.querySelector('#cfgWhats').onclick = configurarWhats;
     el.querySelector('#backup').onclick = () => {
       const dados = Object.fromEntries(DB.COLS.map((c) => [c, DB.all(c)]));
       const a = document.createElement('a');

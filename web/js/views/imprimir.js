@@ -107,6 +107,26 @@ function baixar(blob, nome) {
 
 // Gera o PDF da OS/orçamento e envia: no celular abre o compartilhamento (WhatsApp com o arquivo anexado);
 // no computador baixa o PDF e abre a conversa do cliente para anexar.
+/** PDF da OS pronto para anexar (usado também pela tela do WhatsApp). */
+export async function pdfDaOS(o) {
+  const blob = await gerarPDF(docOS(o, await extrasOS(o)));
+  return { blob, nome: nomeArquivo(o), orc: PRE_APROVACAO.includes(o.status) };
+}
+
+const lerDataUrl = (blob) => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(blob); });
+
+/** Envia o PDF da OS direto na conversa do WhatsApp do sistema. Devolve o id da conversa. */
+export async function enviarPDFNoWhats(o, { ticketId, blob, legenda } = {}) {
+  const W = await import('../whats.js');
+  const cli = DB.get('clientes', o.clienteId) || {};
+  const fone = cli.telefone || o.clienteTelefone;
+  const pdf = blob ? { blob, nome: nomeArquivo(o), orc: PRE_APROVACAO.includes(o.status) } : await pdfDaOS(o);
+  const id = ticketId || await W.conversaPorTelefone(fone, cli.nome || o.clienteNome);
+  const caption = legenda ?? `${pdf.orc ? 'Orçamento' : 'Ordem de serviço'} #${o.numero} (${o.equipamento || 'equipamento'}).`;
+  await W.enviarArquivo(id, { kind: 'attachment', dataUrl: await lerDataUrl(pdf.blob), mimeType: 'application/pdf', fileName: pdf.nome, caption });
+  return id;
+}
+
 export async function enviarPDFOS(o, botao) {
   const nome = nomeArquivo(o);
   const orc = PRE_APROVACAO.includes(o.status);
@@ -125,9 +145,18 @@ export async function enviarPDFOS(o, botao) {
           <li><b>No computador:</b> baixe o PDF e anexe na conversa do cliente (botão WhatsApp).</li></ul>`,
       foot: `<button class="btn" data-baixar>${icon('download')} Baixar</button>
         ${navigator.canShare?.({ files: [file] }) ? `<button class="btn btn-primary" data-share>${icon('share-nodes')} Compartilhar</button>` : ''}
-        ${waLink(fone) ? `<a class="btn btn-ok" data-wa target="_blank" rel="noopener" href="${esc(waLink(fone, texto))}">${icon('comment')} WhatsApp</a>` : ''}`,
+        ${fone ? `<button class="btn btn-ok" data-direto>${icon('paper-plane')} Enviar no WhatsApp</button>` : ''}
+        ${waLink(fone) ? `<a class="btn" data-wa target="_blank" rel="noopener" href="${esc(waLink(fone, texto))}">${icon('comment')} WhatsApp</a>` : ''}`,
     });
     m.el.querySelector('[data-baixar]').onclick = () => baixar(blob, nome);
+    m.el.querySelector('[data-direto]')?.addEventListener('click', async (ev) => {
+      const b = ev.currentTarget; b.disabled = true; b.innerHTML = `${icon('spinner fa-spin')} Enviando…`;
+      try {
+        const id = await enviarPDFNoWhats(o, { blob, legenda: texto });
+        m.close();
+        toast('PDF enviado pelo WhatsApp.', 'ok', { label: 'Abrir conversa', run: () => import('../ui.js').then((u) => u.go(`/whatsapp/${id}`)) });
+      } catch (e) { b.disabled = false; b.innerHTML = `${icon('paper-plane')} Enviar no WhatsApp`; toast(e.message || 'Não enviou.', 'err'); }
+    });
     m.el.querySelector('[data-wa]')?.addEventListener('click', () => baixar(blob, nome));
     m.el.querySelector('[data-share]')?.addEventListener('click', async () => {
       try { await navigator.share({ files: [file], title: nome, text: texto }); m.close(); }

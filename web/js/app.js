@@ -244,7 +244,8 @@ function iniciarWhats() {
   W.on('new_message', (p) => {
     const m = p?.message || p;
     if (!m || typeof m.ticket_id !== 'number') return;
-    clearTimeout(timer); timer = setTimeout(contar, 800);
+    // Na tela do WhatsApp a própria tela mantém a contagem; fora dela, recontagem leve
+    if (!location.pathname.startsWith('/whatsapp')) { clearTimeout(timer); timer = setTimeout(contar, 800); }
     const t = p.ticket || {};
     if (m.from_me === 1 || m.from_me === true || m.is_internal_note || W.isGrupo(t) || t.muted) return;
     const vendo = location.pathname === `/whatsapp/${m.ticket_id}` && !document.hidden;

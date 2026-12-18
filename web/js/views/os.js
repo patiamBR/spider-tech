@@ -4,6 +4,7 @@ import { OS_STATUS, OS_ABERTAS, PRIORIDADES, FORMAS_PGTO, statusBadge, state, te
 import { autocomplete, clientesOrdenados, clienteSub } from './common.js';
 import { abrirFormCliente } from './clientes.js';
 import { imprimirOS, enviarPDFOS } from './imprimir.js';
+import { avisarStatus } from '../whats-modelos.js';
 import { tokenDoCliente, linkPortal, publicarAgora } from '../portal-sync.js';
 import { comprimir, ETAPAS_FOTO, abrirFoto } from '../fotos.js';
 import { pixPayload, pixConfigurado, validarChave } from '../pix.js';
@@ -177,7 +178,8 @@ async function mudarStatus(o, status) {
   const recusada = o.status === 'Orçamento recusado' || status === 'Orçamento recusado';
   if (status === 'Entregue' && recusada && !o.faturado && taxaAnalise() > 0) faturar({ ...o, status }, { taxa: true });
   else if (['Finalizado', 'Entregue'].includes(status) && !recusada && !o.faturado && totaisOS(o).total > 0) faturar({ ...o, status });
-  if (status === 'Entregue') agradecerEntrega({ ...o, status });
+  const avisou = await avisarStatus({ ...o, status }, status);
+  if (status === 'Entregue' && !avisou) agradecerEntrega({ ...o, status });
 }
 
 function faturar(o, { taxa = false } = {}) {
