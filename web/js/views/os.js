@@ -94,20 +94,26 @@ export function abrirFormOS(os = null, clientePre = null, { pre = {}, onCriada }
 }
 
 // ---------- Lista ----------
-let el, st = { q: '', status: 'Abertas', page: 1 }, detalheId = null, aba = 'detalhes';
+let el, st = { q: '', grupo: 'Abertas', status: '', page: 1 }, detalheId = null, aba = 'detalhes';
 
 function drawLista() {
   const all = DB.all('os');
   const q = norm(st.q.trim());
-  const casa = (o, f) => f === 'Todas' ? true : f === 'Abertas' ? OS_ABERTAS(o) : f === 'Em garantia' ? !!garantiaOS(o)?.ativa : o.status === f;
-  const filtro = (o) => casa(o, st.status);
+  const GRUPOS = { Abertas: OS_ABERTAS, Prontas: (o) => o.status === 'Finalizado', Encerradas: (o) => ['Entregue', 'Cancelado', 'Orçamento recusado'].includes(o.status), Todas: () => true };
+  const noGrupo = (o) => GRUPOS[st.grupo](o);
+  const casaSt = (o, f) => !f ? true : f === 'Em garantia' ? !!garantiaOS(o)?.ativa : o.status === f;
+  const filtro = (o) => noGrupo(o) && casaSt(o, st.status);
   let list = all.filter((o) => filtro(o) && (!q || String(o.numero) === q.replace('#', '') || norm(`${o.clienteNome} ${o.equipamento} ${o.marcaModelo} ${o.serial} ${o.defeito}`).includes(q)));
   list.sort((a, b) => (b.numero || 0) - (a.numero || 0));
   const pg = paginate(list, st.page, 25);
   st.page = pg.page;
-  const chips = ['Abertas', ...OS_STATUS.map(([s]) => s), 'Em garantia', 'Todas'];
-  const count = (s) => all.filter((o) => casa(o, s)).length;
-  el.querySelector('#chips').innerHTML = chips.map((s) => `<button class="chip ${st.status === s ? 'on' : ''}" data-st="${esc(s)}">${esc(s)}<span class="n">${count(s)}</span></button>`).join('');
+  const ROT = { Abertas: 'Abertas', Prontas: 'Prontas p/ retirar', Encerradas: 'Encerradas', Todas: 'Todas' };
+  el.querySelector('#chips').innerHTML = Object.keys(GRUPOS).map((g) => `<button class="seg-b ${st.grupo === g ? 'on' : ''}" data-gr="${g}">${ROT[g]}<span class="n">${all.filter(GRUPOS[g]).length}</span></button>`).join('');
+  // status detalhados: só os que existem dentro da aba escolhida
+  const doGrupo = all.filter(noGrupo);
+  const ops = [...OS_STATUS.map(([s]) => s), 'Em garantia'].map((s) => [s, doGrupo.filter((o) => casaSt(o, s)).length]).filter(([s, n]) => n || s === st.status);
+  el.querySelector('#fst').innerHTML = `<option value="">Todos os status (${doGrupo.length})</option>` + ops.map(([s, n]) => `<option value="${esc(s)}" ${st.status === s ? 'selected' : ''}>${esc(s)} (${n})</option>`).join('');
+  el.querySelector('#fst').classList.toggle('ativo', !!st.status);
   el.querySelector('#lista').innerHTML = pg.items.length ? `<div class="table-wrap"><table class="tbl"><thead><tr><th>OS</th><th>Cliente / equipamento</th><th class="hide-md">Técnico</th><th class="hide-md">Entrega</th><th>Status</th><th class="right">Total</th></tr></thead><tbody>
     ${pg.items.map((o) => {
       const atrasada = OS_ABERTAS(o) && o.data_final && o.data_final < today();
@@ -124,10 +130,11 @@ function mountLista() {
   el.innerHTML = `<div class="page-head"><div><h1>Ordens de serviço</h1><p>Acompanhe cada equipamento da entrada à entrega.</p></div>
     <div class="actions"><button class="btn btn-primary" id="nova">${icon('plus')} Nova OS</button></div></div>
     <div class="card"><div class="toolbar"><div class="search">${icon('magnifying-glass')}<input id="q" placeholder="Nº da OS, cliente, equipamento, série/IMEI…" value="${esc(st.q)}"></div></div>
-    <div class="toolbar" style="padding-top:0;border-bottom:1px solid var(--line)"><div class="chips" id="chips"></div></div><div id="lista"></div></div>`;
+    <div class="toolbar os-filtros" style="padding-top:0;border-bottom:1px solid var(--line)"><div class="seg" id="chips"></div><select id="fst" class="fst" aria-label="Filtrar por status"></select></div><div id="lista"></div></div>`;
   el.querySelector('#nova').onclick = () => abrirFormOS();
   el.querySelector('#q').oninput = (e) => { st.q = e.target.value; st.page = 1; drawLista(); };
-  el.querySelector('#chips').onclick = (e) => { const b = e.target.closest('[data-st]'); if (b) { st.status = b.dataset.st; st.page = 1; drawLista(); } };
+  el.querySelector('#chips').onclick = (e) => { const b = e.target.closest('[data-gr]'); if (b) { st.grupo = b.dataset.gr; st.status = ''; st.page = 1; drawLista(); } };
+  el.querySelector('#fst').onchange = (e) => { st.status = e.target.value; st.page = 1; drawLista(); };
   el.querySelector('#lista').onclick = (e) => {
     const p = e.target.closest('[data-page]'); if (p) { st.page = Number(p.dataset.page); drawLista(); return; }
     const tr = e.target.closest('tr[data-id]'); if (tr) go(`/os/${tr.dataset.id}`);

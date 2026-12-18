@@ -342,3 +342,14 @@ a.list-row:hover { background: var(--surface-2); }
   .g-4 { grid-template-columns: 1fr; }
   .page-head h1 { font-size: 21px; }
 }
+
+/* Filtros da lista de OS: abas por fase + status detalhado */
+.os-filtros { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--line); }
+.seg-b { border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; cursor: pointer; font: inherit; font-weight: 600; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.seg-b:hover { color: var(--text); }
+.seg-b.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.seg-b .n { opacity: .6; margin-left: 6px; font-weight: 500; }
+.fst { margin-left: auto; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13px; max-width: 240px; }
+.fst.ativo { border-color: var(--brand); font-weight: 600; }
+@media (max-width: 700px) { .seg { overflow-x: auto; max-width: 100%; } .fst { margin-left: 0; width: 100%; max-width: none; } }
