@@ -424,7 +424,7 @@ async function abrirConversa(id) {
       <label class="icon-btn" title="Anexar arquivo">${icon('paperclip')}<input type="file" id="waArq" multiple hidden></label>
       <button type="button" class="icon-btn" id="waModelos" title="Mensagens prontas (ou digite /)">${icon('bolt')}</button>
       <button type="button" class="icon-btn ${modoNota ? 'ativo' : ''}" id="waNota" title="Nota interna (o cliente não vê)">${icon('note-sticky')}</button>
-      <textarea id="waTexto" rows="1" placeholder="${modoNota ? 'Nota interna — só a equipe vê' : 'Digite uma mensagem ou / para respostas prontas'}"></textarea>
+      <textarea id="waTexto" rows="1" placeholder="${modoNota ? (!matchMedia('(max-width: 860px)').matches ? 'Nota interna — só a equipe vê' : 'Nota interna') : (!matchMedia('(max-width: 860px)').matches ? 'Digite uma mensagem ou / para respostas prontas' : 'Mensagem')}"></textarea>
       <div class="wa-grav" id="waGrav"></div>
       <button type="button" class="wa-enviar" id="waMic" title="Gravar áudio">${icon('microphone')}</button>
       <button class="wa-enviar" id="waEnv" title="Enviar (Enter)">${icon('paper-plane')}</button>
@@ -474,7 +474,7 @@ async function carregarAntigas() {
   desenharMensagens({ manterPosicao: true });
 }
 
-function autoAltura(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; }
+function autoAltura(ta) { ta.style.height = ''; if (ta.value) ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; }
 
 function mostrarResposta() {
   const box = el.querySelector('#waResp');
@@ -723,7 +723,7 @@ function ligarConversa() {
     modoNota = !modoNota;
     e.currentTarget.classList.toggle('ativo', modoNota);
     form.classList.toggle('nota', modoNota);
-    ta.placeholder = modoNota ? 'Nota interna — só a equipe vê' : 'Digite uma mensagem ou / para respostas prontas';
+    ta.placeholder = modoNota ? (!matchMedia('(max-width: 860px)').matches ? 'Nota interna — só a equipe vê' : 'Nota interna') : (!matchMedia('(max-width: 860px)').matches ? 'Digite uma mensagem ou / para respostas prontas' : 'Mensagem');
     trocarBotao(); ta.focus();
   };
   el.querySelector('#waEmoji').onclick = (e) => {

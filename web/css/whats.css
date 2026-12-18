@@ -234,3 +234,28 @@ a.disabled { pointer-events: none; opacity: .7; }
   .wa-topo-a .wa-rot { display: none; }
   .wa-topo-a a.btn:nth-child(n+2) { display: none; }
 }
+
+/* Celular: compositor numa linha só, topo enxuto */
+.wa-comp textarea { min-width: 0; height: 42px; overflow-y: auto; }
+.wa-comp textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 860px) {
+  .wa { height: calc(100dvh - 76px); min-height: 0; }
+  .wa-conversa, .wa-lado { border-radius: 18px; }
+  .wa-topo .wa-av { width: 38px; height: 38px; }
+  .wa-topo-c strong { font-size: 15px; }
+  .wa-topo-a { flex-wrap: nowrap; gap: 0; }
+  .wa-topo .icon-btn { width: 34px; height: 34px; }
+  .wa-topo-a .btn { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; }
+  .wa-comp { align-items: flex-end; padding: 6px; gap: 0; }
+  .wa-comp .icon-btn { width: 34px; height: 42px; }
+  .wa-comp textarea { font-size: 16px; padding: 10px 14px; margin: 0 4px; }
+  .wa-enviar { width: 42px; height: 42px; }
+  .wa-bolha { padding: 5px 8px; }
+  .wa-txt { font-size: 15px; padding-right: 58px; }
+  .wa-img img { max-width: 100%; max-height: 300px; }
+  .wa-pop-barra { width: calc(100vw - 16px); }
+}
+@media (max-width: 400px) {
+  .wa-topo-c small { display: none; }
+  .wa-comp #waNota { display: none; }
+}
