@@ -248,7 +248,7 @@ function desenharLista() {
         <span class="wa-l2"><span class="wa-prev">${(() => { const a = atividade(t); return a ? htmlAtividade(a) : previa(t); })()}</span>
           ${t.pinned ? `<span class="wa-pin">${icon('thumbtack')}</span>` : ''}${t.muted ? `<span class="wa-pin">${icon('bell-slash')}</span>` : ''}
           ${lida(t) ? '' : `<span class="wa-n">${Number(t.unread_count) > 99 ? '99+' : Number(t.unread_count)}</span>`}</span>
-        ${cli ? `<span class="wa-cli">${icon('id-card')} ${esc(cli.nome)}</span>` : ''}
+        ${cli ? `<span class="wa-cli" title="Cliente cadastrado">${icon('id-card')} ${esc(cli.nome)}</span>` : ''}
       </span></button>`;
   }).join('') + achadasHtml;
 }
@@ -425,6 +425,58 @@ const dadosNovoCliente = (t) => ({
   tipo: 'Cliente', uf: 'MS', cidade: 'Campo Grande',
 });
 
+// ---------- áudio no estilo do WhatsApp: play, ondinha, tempo e velocidade ----------
+const fmtSeg = (n) => { n = Math.max(0, Math.round(Number(n) || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
+function ondas(seed, n = 34) {
+  let x = (Number(seed) || 7) * 9301 + 49297;
+  const h = [];
+  for (let i = 0; i < n; i++) { x = (x * 9301 + 49297) % 233280; const r = x / 233280; const env = Math.sin(Math.PI * (i + 1) / (n + 1)) * .55 + .45; h.push(Math.round(18 + r * 82 * env)); }
+  return h.map((v) => `<i style="height:${v}%"></i>`).join('');
+}
+function playerAudio(m, u) {
+  return `<div class="wa-aud" data-aud>
+    <button type="button" class="wa-aud-play" data-aud-play title="Ouvir">${icon('play')}</button>
+    <div class="wa-aud-meio"><div class="wa-aud-onda" data-aud-onda>${ondas(m.id)}<span class="wa-aud-pos"></span></div>
+      <span class="wa-aud-t" data-aud-t>${fmtSeg(m.duration)}</span></div>
+    <button type="button" class="wa-aud-vel" data-aud-vel title="Velocidade">1×</button>
+    <audio src="${u}" preload="none"></audio></div>`;
+}
+let audTocando = null;
+function ligarAudios(box) {
+  const pintar = (w) => {
+    const a = w.querySelector('audio'), d = a.duration || 0, p = d ? a.currentTime / d : 0;
+    w.style.setProperty('--p', p);
+    const bs = w.querySelectorAll('.wa-aud-onda i'); bs.forEach((b, i) => b.classList.toggle('ok', i < p * bs.length));
+    const t = w.querySelector('[data-aud-t]');
+    if (a.currentTime > 0) t.textContent = fmtSeg(a.currentTime); else if (d && isFinite(d)) t.textContent = fmtSeg(d);
+  };
+  box.addEventListener('click', (e) => {
+    const w = e.target.closest('[data-aud]');
+    if (!w) return;
+    e.stopPropagation();
+    const a = w.querySelector('audio');
+    if (!a.dataset.ligado) {
+      a.dataset.ligado = '1';
+      a.addEventListener('timeupdate', () => pintar(w));
+      a.addEventListener('loadedmetadata', () => pintar(w));
+      a.addEventListener('play', () => { w.classList.add('tocando'); w.querySelector('[data-aud-play]').innerHTML = icon('pause'); });
+      a.addEventListener('pause', () => { w.classList.remove('tocando'); w.querySelector('[data-aud-play]').innerHTML = icon('play'); });
+      a.addEventListener('ended', () => { a.currentTime = 0; pintar(w); });
+    }
+    if (e.target.closest('[data-aud-vel]')) {
+      const v = { 1: 1.5, 1.5: 2, 2: 1 }[a.playbackRate] || 1;
+      a.playbackRate = v; e.target.closest('[data-aud-vel]').textContent = `${v}×`.replace('.', ',');
+      return;
+    }
+    const onda = e.target.closest('[data-aud-onda]');
+    if (onda && a.duration) { const r = onda.getBoundingClientRect(); a.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * a.duration; pintar(w); if (!a.paused) return; }
+    if (e.target.closest('[data-aud-play]') || onda) {
+      if (a.paused) { if (audTocando && audTocando !== a) audTocando.pause(); audTocando = a; a.play().catch(() => toast('Não foi possível tocar o áudio.', 'err')); }
+      else a.pause();
+    }
+  }, true);
+}
+
 function midia(m) {
   const url = W.mediaUrl(m.media_url || m.media_data);
   const tipo = m.message_type;
@@ -435,12 +487,12 @@ function midia(m) {
   if (tipo === 'image') return `<a href="${u}" target="_blank" rel="noopener" class="wa-img" data-ver="${u}"><img src="${u}" alt="" loading="lazy"></a>${legenda ? `<div class="wa-txt">${formatar(legenda)}</div>` : ''}`;
   if (tipo === 'sticker') return `<img class="wa-fig" src="${u}" alt="Figurinha" loading="lazy">`;
   if (tipo === 'video') return `<video class="wa-vid" src="${u}" controls preload="metadata"></video>${legenda ? `<div class="wa-txt">${formatar(legenda)}</div>` : ''}`;
-  if (tipo === 'audio') return `<audio class="wa-aud" src="${u}" controls preload="none"></audio>`;
+  if (tipo === 'audio') return playerAudio(m, u);
   const nome = m.attachment_name || legenda || 'Arquivo';
   return `<a class="wa-arq" href="${u}" target="_blank" rel="noopener" download="${esc(nome)}">${icon('file-arrow-down')} <span>${esc(nome)}</span></a>`;
 }
 
-function bolha(m, grupo) {
+function bolha(m, grupo, seguida = false) {
   const eu = m.from_me === 1 || m.from_me === true;
   const falhou = m.failed && m.id < 0 ? `<div class="wa-falhou">${icon('circle-exclamation')} Não enviada <button data-reenviar="${m.id}">${icon('rotate-right')} Tentar de novo</button><button data-descartar="${m.id}">Descartar</button></div>` : '';
   if (m.is_internal_note === 1 || m.is_internal_note === true) {
@@ -456,9 +508,9 @@ function bolha(m, grupo) {
       : `<div class="wa-txt">${ic ? icon(ic) + ' ' : ''}${formatar(texto(m))}</div>`;
   }
   const cit = m.reply_to_body ? `<div class="wa-cit"><b>${esc(m.reply_to_sender || '')}</b>${esc(String(m.reply_to_body).slice(0, 160))}</div>` : '';
-  const autor = grupo && !eu ? `<div class="wa-autor">${esc(m.sender_contact_name || m.sender_name || m.sender_phone || '')}</div>` : '';
+  const autor = grupo && !eu && !seguida ? `<div class="wa-autor">${esc(m.sender_contact_name || m.sender_name || m.sender_phone || '')}</div>` : '';
   const reacoes = Array.isArray(m.reactions) && m.reactions.length ? `<div class="wa-reac">${m.reactions.map((r) => emojiAnimado(r.emoji, 18)).join('')}</div>` : '';
-  return `<div class="wa-msg ${eu ? 'eu' : ''} ${m.message_type === 'sticker' ? 'fig' : ''} ${m._enviando ? 'enviando' : ''}" data-m="${m.id}">
+  return `<div class="wa-msg ${eu ? 'eu' : ''} ${seguida ? 'seguida' : 'ponta'} ${m.message_type === 'sticker' ? 'fig' : ''} ${m._enviando ? 'enviando' : ''}" data-m="${m.id}">
     <div class="wa-bolha">${autor}${cit}${corpo}<span class="wa-meta">${m.starred ? icon('star') : ''}${hora(m.timestamp)}${ticks(m)}</span>
       ${m.id > 0 ? `<button class="wa-resp" data-acoes="${m.id}" title="Responder, reagir…">${icon('chevron-down')}</button>` : ''}</div>${reacoes}${falhou}</div>`;
 }
@@ -471,11 +523,15 @@ function desenharMensagens({ manterPosicao = false, rolarFim = false } = {}) {
   const antes = box.scrollHeight - box.scrollTop;
   const pertoFim = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
   let html = fimHistorico ? `<div class="wa-dia"><span>Início da conversa</span></div>` : `<div class="wa-mais">${carregandoAntigas ? icon('spinner fa-spin') : ''}</div>`;
-  let ultimoDia = '';
+  let ultimoDia = '', ant = null;
+  const quem = (m) => (m.is_internal_note === 1 || m.is_internal_note === true) ? 'nota' : (m.from_me === 1 || m.from_me === true) ? 'eu' : (m.author || m.sender_name || 'ele');
   for (const m of msgs) {
     const d = dia(m.timestamp);
-    if (d !== ultimoDia) { html += `<div class="wa-dia"><span>${esc(d)}</span></div>`; ultimoDia = d; }
-    html += bolha(m, grupo);
+    let novoDia = false;
+    if (d !== ultimoDia) { html += `<div class="wa-dia"><span>${esc(d)}</span></div>`; ultimoDia = d; novoDia = true; }
+    const seguida = !novoDia && ant && quem(ant) === quem(m) && quem(m) !== 'nota' && Math.abs(Number(m.timestamp) - Number(ant.timestamp)) < 600;
+    html += bolha(m, grupo, seguida);
+    ant = m;
   }
   box.innerHTML = html;
   if (manterPosicao) box.scrollTop = box.scrollHeight - antes;
@@ -832,6 +888,7 @@ function ligarConversa() {
   };
   const box = el.querySelector('#waMsgs');
   box.addEventListener('scroll', () => { if (box.scrollTop < 80) carregarAntigas(); });
+  ligarAudios(box);
   box.addEventListener('click', async (e) => {
     const ac = e.target.closest('[data-acoes]');
     if (ac) { acoesMensagem(msgs.find((m) => String(m.id) === ac.dataset.acoes), ac); return; }
