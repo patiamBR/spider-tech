@@ -57,6 +57,11 @@
 .wa-topo-c { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .wa-topo-c strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wa-topo-c small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-ativ { color: #1fa855; font-weight: 600; }
+.wa-ativ i { font-size: 12px; }
+.wa-topo-ativ { display: none; }
+.wa-topo-c.com-ativ .wa-topo-ativ { display: block !important; }
+.wa-topo-c.com-ativ .wa-topo-info { display: none; }
 .wa-topo-c small a { color: var(--brand); font-weight: 600; }
 .wa-topo-a { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .wa-voltar { display: none; }

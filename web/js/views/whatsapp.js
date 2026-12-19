@@ -27,6 +27,8 @@ let respondendo = null;   // mensagem citada
 let offs = [];
 let timerLista = null;
 let rascunhos = new Map();
+let presencas = new Map(); // chave do contato -> { p: 'composing'|'recording', ate }
+let timerPresenca = null;
 let achadas = [];         // resultado da busca dentro das mensagens
 let timerBusca = null;
 let modoNota = false;     // compositor escrevendo nota interna
@@ -129,6 +131,53 @@ function ticks(m) {
   return `<span class="wa-tick ${a >= 3 ? 'lido' : ''}">${icon('check-double')}</span>`;
 }
 
+// ---------- digitando / gravando áudio (como no WhatsApp) ----------
+const PRESENCA_MS = { composing: 12000, recording: 60000 };
+const chavesJid = (j) => { const s = String(j || ''); const u = s.split('@')[0].split(':')[0]; return [s, u].filter(Boolean); };
+function atividade(t) {
+  if (!t || W.isGrupo(t)) return null;
+  const agora = Date.now();
+  for (const k of [...chavesJid(t.wa_chat_id), digits(t.contact_phone || '')]) {
+    const a = k && presencas.get(k);
+    if (a && a.ate > agora) return a.p;
+  }
+  return null;
+}
+const htmlAtividade = (a) => a === 'recording'
+  ? `<span class="wa-ativ">${icon('microphone')} gravando áudio…</span>`
+  : `<span class="wa-ativ">digitando…</span>`;
+function registrarPresenca(p) {
+  if (!p || typeof p !== 'object') return;
+  const ativo = p.presence === 'composing' || p.presence === 'recording';
+  const chaves = new Set([...chavesJid(p.wa_chat_id), ...chavesJid(p.raw_jid)]);
+  for (const k of chaves) {
+    if (ativo) presencas.set(k, { p: p.presence, ate: Date.now() + PRESENCA_MS[p.presence] });
+    else presencas.delete(k);
+  }
+  atualizarAtividade();
+}
+function pararPresenca(t) {
+  if (!t) return;
+  for (const k of [...chavesJid(t.wa_chat_id), digits(t.contact_phone || '')]) presencas.delete(k);
+  atualizarAtividade();
+}
+function atualizarAtividade() {
+  if (!el) return;
+  desenharLista();
+  const c = el.querySelector('#waTopo .wa-topo-c');
+  if (c) {
+    const a = atividade(aberta());
+    c.classList.toggle('com-ativ', !!a);
+    c.querySelector('.wa-topo-ativ').innerHTML = a ? htmlAtividade(a) : '';
+  }
+  // some sozinho se o aviso de pausa se perder
+  clearTimeout(timerPresenca);
+  const agora = Date.now();
+  let prox = Infinity;
+  for (const [k, v] of presencas) { if (v.ate <= agora) presencas.delete(k); else prox = Math.min(prox, v.ate); }
+  if (prox < Infinity) timerPresenca = setTimeout(atualizarAtividade, prox - agora + 50);
+}
+
 function previa(t) {
   const meta = t.last_message_meta || {};
   const tipo = meta.message_type || meta.type;
@@ -179,7 +228,7 @@ function desenharLista() {
       ${avatar(t)}
       <span class="wa-item-c">
         <span class="wa-l1"><strong>${esc(nomeConversa(t))}</strong><time>${quando(ts(t))}</time></span>
-        <span class="wa-l2"><span class="wa-prev">${previa(t)}</span>
+        <span class="wa-l2"><span class="wa-prev">${(() => { const a = atividade(t); return a ? htmlAtividade(a) : previa(t); })()}</span>
           ${t.pinned ? `<span class="wa-pin">${icon('thumbtack')}</span>` : ''}${t.muted ? `<span class="wa-pin">${icon('bell-slash')}</span>` : ''}
           ${lida(t) ? '' : `<span class="wa-n">${Number(t.unread_count) > 99 ? '99+' : Number(t.unread_count)}</span>`}</span>
         ${cli ? `<span class="wa-cli">${icon('id-card')} ${esc(cli.nome)}</span>` : ''}
@@ -262,7 +311,7 @@ function desenharTopo() {
   const osAbertas = cli ? DB.all('os').filter((o) => o.clienteId === cli.id && OS_ABERTAS(o)) : [];
   top.innerHTML = `<button class="icon-btn wa-voltar" id="waVoltar" title="Voltar">${icon('arrow-left')}</button>
     ${avatar(t)}
-    <div class="wa-topo-c"><strong>${esc(nomeConversa(t))}</strong><small>${esc(telConversa(t))}${cli ? ` · <a href="/clientes/${cli.id}">${icon('id-card')} ${esc(cli.nome)}</a>` : ''}</small></div>
+    <div class="wa-topo-c ${atividade(t) ? 'com-ativ' : ''}"><strong>${esc(nomeConversa(t))}</strong><small class="wa-topo-ativ">${atividade(t) ? htmlAtividade(atividade(t)) : ''}</small><small class="wa-topo-info">${esc(telConversa(t))}${cli ? ` · <a href="/clientes/${cli.id}">${icon('id-card')} ${esc(cli.nome)}</a>` : ''}</small></div>
     <div class="wa-topo-a">
       ${osAbertas.slice(0, 3).map((o) => `<a class="btn btn-sm" href="/os/${o.numero}" title="${esc(o.equipamento || '')} — ${esc(o.status)}">${icon('screwdriver-wrench')} <span class="wa-rot">OS #</span>${o.numero}</a>`).join('')}
       ${W.isGrupo(t) ? '' : (() => { const p = proximosDoTelefone(t.contact_phone || t.wa_chat_id)[0]; return p ? `<button class="btn btn-sm wa-ag-prox" data-ag-id="${esc(p.id)}" title="${esc(p.tipo || '')} — ${esc(p.status)}">${icon('calendar-check')}<span class="wa-rot"> ${esc(p.data.slice(8, 10) + '/' + p.data.slice(5, 7))} ${esc(p.hora)}</span></button>` : ''; })()}
@@ -423,6 +472,7 @@ function juntar(lista) {
 async function abrirConversa(id) {
   if (abertaId && abertaId !== id) rascunhos.set(abertaId, el.querySelector('#waTexto')?.value || '');
   abertaId = id;
+  assinarPresenca(id);
   msgs = []; fimHistorico = false; respondendo = null;
   el.querySelector('.wa-tela').classList.add('com-conversa');
   el.querySelector('#waConversa').innerHTML = `
@@ -458,6 +508,15 @@ async function abrirConversa(id) {
     el.querySelector('#waMsgs').innerHTML = `<div class="wa-vazio">${icon('triangle-exclamation')}<p>${esc(e.message)}</p></div>`;
   }
   marcarLidaSePreciso();
+}
+
+// O WhatsApp só avisa "digitando" de quem a gente pediu para acompanhar
+let timerAssinar = null;
+function assinarPresenca(id) {
+  clearInterval(timerAssinar);
+  const pedir = () => { if (abertaId === id && document.visibilityState === 'visible') W.api(`/api/tickets/${id}/presence/subscribe`, { method: 'POST' }).catch(() => {}); };
+  pedir();
+  timerAssinar = setInterval(() => { if (abertaId !== id) return clearInterval(timerAssinar); pedir(); }, 60000);
 }
 
 function marcarLidaSePreciso() {
@@ -844,11 +903,13 @@ function ligarTempoReal() {
       desenharMensagens();
       if (!m.from_me) marcarLidaSePreciso();
     }
+    if (!m.from_me) pararPresenca(conversas.find((t) => t.id === m.ticket_id));
     W.atualizarNaoLidas(conversas);
     desenharLista();
     // Com os dados da conversa no evento não precisa baixar a lista toda
     if (!p.ticket || !conversas.some((t) => t.id === m.ticket_id)) recarregarLista();
   }));
+  offs.push(W.on('wa_presence', registrarPresenca));
   offs.push(W.on('message_updated', (p) => {
     if (p?.ticket_id !== abertaId || typeof p.id !== 'number') return;
     if (!msgs.some((m) => m.id === p.id)) return;
@@ -996,7 +1057,7 @@ export default {
     if (abertaId) rascunhos.set(abertaId, el?.querySelector('#waTexto')?.value || '');
     gravador?.cancelar(); fecharPopup();
     offs.forEach((f) => f()); offs = [];
-    clearTimeout(timerLista);
+    clearTimeout(timerLista); clearTimeout(timerPresenca); clearInterval(timerAssinar);
     el = null; abertaId = null; msgs = [];
   },
   refresh(name) {
