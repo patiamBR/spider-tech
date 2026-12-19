@@ -537,8 +537,31 @@ function desenharMensagens({ manterPosicao = false, rolarFim = false } = {}) {
     ant = m;
   }
   box.innerHTML = html;
+  if (rolarFim) grudadoNoFim = true;
   if (manterPosicao) box.scrollTop = box.scrollHeight - antes;
-  else if (rolarFim || pertoFim) box.scrollTop = box.scrollHeight;
+  else if (rolarFim || pertoFim || grudadoNoFim) irProFim(box);
+}
+
+// A conversa fica presa na última mensagem enquanto fotos, vídeos e figurinhas terminam de
+// carregar (cada uma aumenta a altura); solta quando a pessoa rola para cima por conta própria
+let grudadoNoFim = false;
+function irProFim(box) {
+  box.scrollTop = box.scrollHeight;
+  requestAnimationFrame(() => { if (grudadoNoFim) box.scrollTop = box.scrollHeight; });
+}
+function ligarGrudeNoFim(box) {
+  const aoCarregar = (e) => { if (grudadoNoFim && /^(IMG|VIDEO)$/.test(e.target.tagName)) box.scrollTop = box.scrollHeight; };
+  box.addEventListener('load', aoCarregar, true);
+  box.addEventListener('loadedmetadata', aoCarregar, true);
+  if ('ResizeObserver' in window) {
+    const ro = new ResizeObserver(() => { if (grudadoNoFim) box.scrollTop = box.scrollHeight; });
+    new MutationObserver(() => { for (const c of box.children) ro.observe(c); }).observe(box, { childList: true });
+  }
+  const soltar = () => { if (box.scrollHeight - box.scrollTop - box.clientHeight > 80) grudadoNoFim = false; };
+  box.addEventListener('wheel', (e) => { if (e.deltaY < 0) grudadoNoFim = false; }, { passive: true });
+  box.addEventListener('touchmove', () => setTimeout(soltar, 50), { passive: true });
+  box.addEventListener('keydown', soltar);
+  box.addEventListener('scroll', () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 4) grudadoNoFim = true; }, { passive: true });
 }
 
 function juntar(lista) {
@@ -950,6 +973,7 @@ function ligarConversa() {
   const box = el.querySelector('#waMsgs');
   box.addEventListener('scroll', () => { if (box.scrollTop < 80) carregarAntigas(); });
   ligarAudios(box);
+  ligarGrudeNoFim(box);
   // Menu da mensagem: segurar o dedo (celular) ou botão direito (computador)
   const abrirMenuDe = (alvo) => {
     const no = alvo.closest('.wa-msg[data-m]');
