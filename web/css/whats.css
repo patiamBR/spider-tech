@@ -379,22 +379,27 @@ a.disabled { pointer-events: none; opacity: .7; }
 .wa-msg.seguida { padding-left: 8px; } .wa-msg.eu.seguida { padding-left: 0; padding-right: 8px; }
 
 /* Áudio */
-.wa-aud { display: flex; align-items: center; gap: 10px; width: 280px; max-width: 100%; height: auto; padding: 4px 2px 2px; --p: 0; }
-.wa-aud-play { width: 38px; height: 38px; border-radius: 50%; border: 0; flex: none; cursor: pointer; background: #25d366; color: #fff; display: grid; place-items: center; font-size: 15px; box-shadow: 0 2px 6px rgba(37,211,102,.35); transition: transform .12s; }
-.wa-aud-play:active { transform: scale(.9); }
-.wa-aud-play i { margin-left: 2px; } .wa-aud.tocando .wa-aud-play i { margin-left: 0; }
-.wa-aud-meio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.wa-aud-onda { position: relative; height: 28px; display: flex; align-items: center; gap: 2px; cursor: pointer; }
-.wa-aud-onda i { flex: 1; min-width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--text) 30%, transparent); }
+.wa-aud { --p: 0; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: 32px 16px; column-gap: 12px; align-items: center; width: 290px; max-width: 100%; padding: 6px 2px 0 0; }
+.wa-aud-play { grid-row: 1 / 3; align-self: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; border: 0 !important; outline: 0; appearance: none; cursor: pointer;
+  background: #25d366 !important; color: #fff; display: grid; place-items: center; font-size: 15px; box-shadow: 0 2px 8px rgba(37,211,102,.3) !important; transition: transform .12s, filter .12s; }
+.wa-aud-play:hover { filter: brightness(1.07); }
+.wa-aud-play:active { transform: scale(.92); }
+.wa-aud-play i { margin-left: 3px; } .wa-aud.tocando .wa-aud-play i { margin-left: 0; }
+.wa-aud-meio { display: contents; }
+.wa-aud-onda { grid-column: 2; grid-row: 1; position: relative; height: 26px; display: flex; align-items: center; gap: 2px; cursor: pointer; }
+.wa-aud-onda i { flex: 1; max-width: 3px; min-width: 2px; border-radius: 3px; background: color-mix(in srgb, var(--text) 28%, transparent); transition: background .15s; }
 .wa-aud-onda i.ok { background: #25d366; }
-.wa-aud-pos { position: absolute; top: 50%; left: calc(var(--p) * 100%); width: 12px; height: 12px; border-radius: 50%; background: #25d366; transform: translate(-50%, -50%); box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .2s linear; }
-.wa-aud-t { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.wa-aud-vel { border: 0; border-radius: 999px; padding: 3px 8px; font-size: 11.5px; font-weight: 700; cursor: pointer; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); flex: none; min-width: 38px; }
+.wa-aud-pos { position: absolute; top: 50%; left: calc(var(--p) * 100%); width: 11px; height: 11px; border-radius: 50%; background: #25d366; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--wa-ele), 0 1px 3px rgba(0,0,0,.3); transition: left .25s linear; }
+.wa-msg.eu .wa-aud-pos { box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.wa-aud-t { grid-column: 2; grid-row: 2; align-self: start; font-size: 11px; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wa-aud-vel { grid-column: 3; grid-row: 1; align-self: center; border: 0; border-radius: 999px; height: 24px; padding: 0 9px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); min-width: 40px; transition: background .15s; }
+.wa-aud-vel:hover { background: color-mix(in srgb, var(--text) 18%, transparent); }
 .wa-aud audio { display: none; }
+.wa-bolha .wa-aud + .wa-meta { margin-top: -17px; margin-bottom: 0; }
 
 /* Lista: seleção neutra e etiqueta do cliente discreta */
 .wa-item.ativo { background: color-mix(in srgb, var(--text) 9%, transparent); }
 .wa-item.ativo:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .wa-cli { align-self: flex-start; max-width: 100%; color: var(--muted); font-weight: 600; font-size: 11px; background: color-mix(in srgb, var(--text) 7%, transparent); padding: 1px 7px; border-radius: 6px; margin-top: 2px; }
 .wa-cli i { opacity: .7; }
-.wa-aud + .wa-meta { margin-top: -15px; }

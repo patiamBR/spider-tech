@@ -427,10 +427,10 @@ const dadosNovoCliente = (t) => ({
 
 // ---------- áudio no estilo do WhatsApp: play, ondinha, tempo e velocidade ----------
 const fmtSeg = (n) => { n = Math.max(0, Math.round(Number(n) || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
-function ondas(seed, n = 34) {
+function ondas(seed, n = 40) {
   let x = (Number(seed) || 7) * 9301 + 49297;
   const h = [];
-  for (let i = 0; i < n; i++) { x = (x * 9301 + 49297) % 233280; const r = x / 233280; const env = Math.sin(Math.PI * (i + 1) / (n + 1)) * .55 + .45; h.push(Math.round(18 + r * 82 * env)); }
+  for (let i = 0; i < n; i++) { x = (x * 9301 + 49297) % 233280; const r = x / 233280; const env = Math.sin(Math.PI * (i + 1) / (n + 1)) * .55 + .45; h.push(Math.round(16 + r * 84 * env)); }
   return h.map((v) => `<i style="height:${v}%"></i>`).join('');
 }
 function playerAudio(m, u) {
