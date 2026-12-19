@@ -200,3 +200,62 @@
 /* Gráfico: a barra nunca sai do cartão */
 .fg-col { justify-content: flex-end; }
 .fg-col .fg-bar { max-height: calc(100% - 40px); }
+
+/* ================= Revisão completa do celular ================= */
+@media (max-width: 860px) {
+  /* Números do topo: ícone ao lado, cartões baixos */
+  .card.stat { flex-direction: row !important; align-items: center !important; padding: 12px !important; gap: 10px !important; min-height: 74px; }
+  .card.stat .ic { width: 36px !important; height: 36px !important; border-radius: 11px !important; font-size: 15px !important; }
+  .card.stat small { font-size: 11.5px; line-height: 1.2; display: block; }
+  .card.stat strong { font-size: 18px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; display: block; }
+  .card.stat > div:last-child { min-width: 0; }
+
+  /* Cabeçalho dos cartões numa linha só */
+  .card-head { flex-wrap: nowrap !important; padding: 14px 16px; }
+  .card-head h3 { min-width: 0; flex: 1; font-size: 15.5px !important; line-height: 1.25; }
+  .card-head .actions, .card-head > .btn, .card-head > a.btn { flex: none; }
+  .card-head .btn { padding: 6px 12px; font-size: 13px; }
+
+  /* Listas: nada cortado, etiquetas descem quando falta espaço */
+  .list-row { flex-wrap: wrap; padding: 12px 16px; row-gap: 6px; }
+  .list-row .grow { flex: 1 1 55%; }
+  .list-row .grow > * { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .bar-row { grid-template-columns: 104px minmax(0, 1fr) 26px !important; font-size: 13px; gap: 10px; }
+
+  /* Detalhes (rótulo à esquerda, valor à direita) */
+  .dl { grid-template-columns: minmax(0, 38%) minmax(0, 1fr) !important; gap: 10px 12px !important; }
+  .dl dt { color: var(--muted); font-size: 13px; }
+  .dl dd { margin: 0 !important; text-align: right; overflow-wrap: anywhere; }
+
+  /* Abas como chips compactos */
+  .tabs { border-bottom: 0; gap: 6px !important; padding: 12px 12px 4px !important; }
+  .tab { border: 0 !important; border-radius: 999px; padding: 7px 13px !important; font-size: 13.5px; background: var(--solido-2); color: var(--muted); }
+  .tab.on, .tab.active { background: var(--brand-soft); color: var(--brand); }
+
+  /* Tabelas-cartão compactas: título em cima, dados lado a lado embaixo */
+  .tbl tbody tr { display: flex !important; flex-wrap: wrap; gap: 6px 18px; padding: 12px 14px !important; align-items: flex-start; }
+  .tbl td { width: auto !important; display: flex !important; flex-direction: column; gap: 1px; justify-content: flex-start !important; align-items: flex-start !important; }
+  .tbl td[data-label]::before { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; opacity: .85; }
+  .tbl td:first-child { flex: 1 1 60%; order: -2; }
+  .tbl td:last-child:has(.acts, .icon-btn, .btn) { order: -1; flex: none; margin-left: auto; }
+  .tbl td:not(:first-child):not(:last-child), .tbl td:last-child:not(:has(.acts, .icon-btn, .btn)) { flex: 0 1 auto; font-size: 14px; }
+  .tbl td .acts .icon-btn { width: 34px; height: 34px; }
+
+  /* PDV: produtos em 2 colunas, buscas na largura toda */
+  .prod-grid { grid-template-columns: 1fr 1fr !important; gap: 10px; padding: 12px; }
+  .prod-tile { padding: 12px; border-radius: 14px; gap: 3px; }
+  .prod-tile strong { font-size: 14px; line-height: 1.25; }
+  .prod-tile .price { font-size: 16px; }
+  .pdv .card-head input, .pdv .card-head .search, .pdv .search, .pdv .card-head > div, .cart .card-head > *, .cart input { width: 100% !important; max-width: none !important; }
+  .pdv .card-head { flex-wrap: wrap !important; }
+
+  /* Botões de ação da página em grade organizada */
+  .page-head .actions { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+  .page-head .actions > .btn-primary:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .toolbar .search { flex: 1 1 100% !important; max-width: none !important; width: 100%; }
+  .shell:has(.pdv) .fab-os { display: none; }
+  .card.stat strong { white-space: normal; font-size: 17px !important; }
+}
+@media (max-width: 860px) { .wa-lado, .wa-conversa { background: var(--solido) !important; } .wa-msgs { background-color: var(--solido-2); } }
