@@ -92,8 +92,13 @@ async function render() {
   const el = $('#view');
   let view;
   const lento = setTimeout(() => { if (seq === renderSeq) el.innerHTML = esqueletoTela(route); }, 120);
-  try { view = await ROUTES[route](); }
-  catch (e) { clearTimeout(lento); console.error(e); toast('Sem conexão para abrir esta tela. Tente de novo.', 'err'); return; }
+  try {
+    view = await Promise.race([ROUTES[route](), new Promise((_, nao) => setTimeout(() => nao(new Error('demorou')), 15000))]);
+  } catch (e) {
+    clearTimeout(lento); console.error(e);
+    if (seq === renderSeq) el.innerHTML = `<div class="empty" style="padding:60px 20px">${icon('wifi')}<p>Não consegui abrir esta tela.</p><button class="btn btn-primary" onclick="location.reload()">${icon('rotate-right')} Tentar de novo</button></div>`;
+    return;
+  }
   clearTimeout(lento);
   if (seq !== renderSeq) return;
   current?.view.unmount?.();

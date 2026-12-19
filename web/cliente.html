@@ -29,6 +29,6 @@
   </main>
   <footer class="p-foot" id="pFoot"></footer>
   <script type="module" src="/js/cliente.js"></script>
-  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.update().catch(() => {}))).catch(() => {});</script>
 </body>
 </html>
