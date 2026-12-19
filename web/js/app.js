@@ -219,6 +219,7 @@ function setupShell() {
   };
   $('#novaOsTop').onclick = () => abrirFormOS();
   $('#fabOs').onclick = () => abrirFormOS();
+  if (matchMedia('(max-width: 860px)').matches) $('#buscaGlobal').placeholder = 'Buscar cliente, OS, produto';
   $('#userBtn').onclick = () => abrirMinhaConta();
   window.addEventListener('rota', render);
   window.addEventListener('popstate', render);

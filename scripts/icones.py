@@ -12,9 +12,15 @@ tokens |= {t[3:] for t in tokens if t.startswith('fa-')}
 usados = {n: cp for n, cp in m.items() if n in tokens}
 base = re.sub(r'[^{}]+\{content:"\\[0-9a-f]+"\}', '', css)
 base = re.sub(r',url\(\.\./webfonts/[a-z0-9-]+\.ttf\) format\("truetype"\)', '', base)
-for f in ['fa-solid-900', 'fa-regular-400', 'fa-brands-400']: base = base.replace(f'../webfonts/{f}.woff2', f'../webfonts/sub-{f}.woff2')
-open('vendor/fa/css/icons.min.css', 'w').write(base + ''.join(f'.fa-{n}:before{{content:"\\{cp}"}}' for n, cp in sorted(usados.items())))
+# o nome do arquivo leva um resumo do conteúdo: celular nunca fica com fonte velha guardada
+import hashlib
 sub = os.environ.get('PYFTSUBSET', 'pyftsubset')
+for velho in glob.glob('vendor/fa/webfonts/sub-*.woff2'): os.remove(velho)
 for f in ['fa-solid-900', 'fa-regular-400', 'fa-brands-400']:
-    subprocess.run([sub, f'vendor/fa/webfonts/{f}.woff2', '--unicodes=' + ','.join(sorted(set(usados.values()))), '--flavor=woff2', f'--output-file=vendor/fa/webfonts/sub-{f}.woff2'], check=True)
+    tmp = f'vendor/fa/webfonts/sub-{f}.woff2'
+    subprocess.run([sub, f'vendor/fa/webfonts/{f}.woff2', '--unicodes=' + ','.join(sorted(set(usados.values()))), '--flavor=woff2', f'--output-file={tmp}'], check=True)
+    h = hashlib.sha1(open(tmp, 'rb').read()).hexdigest()[:8]
+    os.rename(tmp, f'vendor/fa/webfonts/sub-{f}.{h}.woff2')
+    base = base.replace(f'../webfonts/{f}.woff2', f'../webfonts/sub-{f}.{h}.woff2')
+open('vendor/fa/css/icons.min.css', 'w').write(base + ''.join(f'.fa-{n}:before{{content:"\\{cp}"}}' for n, cp in sorted(usados.items())))
 print(len(usados), 'ícones')
