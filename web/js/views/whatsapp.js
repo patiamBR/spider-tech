@@ -190,7 +190,7 @@ function previa(t) {
   const meta = t.last_message_meta || {};
   let tipo = meta.message_type || meta.type;
   let s = String(t.last_message || meta.raw_body || meta.body || '').replace(/^\*[^*\n]+\*:\n/, '').trim();
-  if (tipo && tipo !== 'text' && /^[^:\n]{1,40}: \[[^\]]+\]/.test(s)) s = s.replace(/^[^:\n]{1,40}: /, '');
+  if (/^[^:\n]{1,40}: \[[^\]]+\]/.test(s)) s = s.replace(/^[^:\n]{1,40}: /, '');
   const mr = s.match(/^\[([^\]]+)\]\s*/);
   if (mr && PREV_ROTULOS[mr[1].toLowerCase()]) { tipo = tipo || PREV_ROTULOS[mr[1].toLowerCase()]; s = s.slice(mr[0].length).trim(); }
   const def = PREV_TIPOS[tipo];
