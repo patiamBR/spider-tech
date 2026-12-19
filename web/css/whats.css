@@ -331,3 +331,11 @@ a.disabled { pointer-events: none; opacity: .7; }
   .wa-topo-c small { display: none; }
   .wa-comp #waNota { display: none; }
 }
+
+/* Emojis: Apple no iPhone/Mac, Noto colorido no resto; animados em mensagens só de emoji, reações e no seletor */
+.wa-pop-emoji button, .wa-reac, .wa-txt { font-family: var(--font, 'Plus Jakarta Sans'), 'Apple Color Emoji', 'Noto Color Emoji', sans-serif; }
+.emo-ani { display: inline-block; vertical-align: middle; object-fit: contain; }
+.wa-pop-emoji button .emo-ani { width: 28px; height: 28px; }
+.wa-reac .emo-ani { margin: 0 1px; }
+.wa-emo-so { padding: 2px 52px 10px 0; line-height: 1; display: flex; gap: 4px; }
+.wa-msg:has(.wa-emo-so) .wa-bolha { background: transparent; box-shadow: none; }

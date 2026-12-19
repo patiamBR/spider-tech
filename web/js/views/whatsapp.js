@@ -1,4 +1,5 @@
 // WhatsApp: conversas do número conectado no Morgana, atendidas aqui dentro do sistema.
+import { emojiAnimado, soEmojis, urlAnimado } from '../emoji.js';
 import * as DB from '../db.js';
 import { esc, icon, fmtPhone, fmtDate, money, digits, toast, norm, modal, go, confirmar } from '../ui.js';
 import * as W from '../whats.js';
@@ -434,11 +435,13 @@ function bolha(m, grupo) {
   else if (['image', 'video', 'audio', 'attachment', 'document', 'sticker'].includes(m.message_type)) corpo = midia(m);
   else {
     const ic = { location: 'location-dot', contact: 'address-card', poll: 'square-poll-horizontal', event: 'calendar' }[m.message_type];
-    corpo = `<div class="wa-txt">${ic ? icon(ic) + ' ' : ''}${formatar(texto(m))}</div>`;
+    const so = !ic && soEmojis(texto(m));
+    corpo = so ? `<div class="wa-txt wa-emo-so">${so.map((x) => emojiAnimado(x, so.length === 1 ? 64 : 44)).join('')}</div>`
+      : `<div class="wa-txt">${ic ? icon(ic) + ' ' : ''}${formatar(texto(m))}</div>`;
   }
   const cit = m.reply_to_body ? `<div class="wa-cit"><b>${esc(m.reply_to_sender || '')}</b>${esc(String(m.reply_to_body).slice(0, 160))}</div>` : '';
   const autor = grupo && !eu ? `<div class="wa-autor">${esc(m.sender_contact_name || m.sender_name || m.sender_phone || '')}</div>` : '';
-  const reacoes = Array.isArray(m.reactions) && m.reactions.length ? `<div class="wa-reac">${m.reactions.map((r) => esc(r.emoji)).join('')}</div>` : '';
+  const reacoes = Array.isArray(m.reactions) && m.reactions.length ? `<div class="wa-reac">${m.reactions.map((r) => emojiAnimado(r.emoji, 18)).join('')}</div>` : '';
   return `<div class="wa-msg ${eu ? 'eu' : ''} ${m.message_type === 'sticker' ? 'fig' : ''} ${m._enviando ? 'enviando' : ''}" data-m="${m.id}">
     <div class="wa-bolha">${autor}${cit}${corpo}<span class="wa-meta">${m.starred ? icon('star') : ''}${hora(m.timestamp)}${ticks(m)}</span>
       ${m.id > 0 ? `<button class="wa-resp" data-acoes="${m.id}" title="Responder, reagir…">${icon('chevron-down')}</button>` : ''}</div>${reacoes}${falhou}</div>`;
@@ -796,9 +799,18 @@ function ligarConversa() {
     trocarBotao(); ta.focus();
   };
   el.querySelector('#waEmoji').onclick = (e) => {
-    const p = popup(e.currentTarget, EMOJIS.map((x) => `<button type="button">${x}</button>`).join(''), { acima: true, cls: 'wa-pop-emoji' });
+    const p = popup(e.currentTarget, EMOJIS.map((x) => `<button type="button" data-e="${x}"><span>${x}</span></button>`).join(''), { acima: true, cls: 'wa-pop-emoji' });
     p.onmousedown = (ev) => ev.preventDefault();
-    p.onclick = (ev) => { const b = ev.target.closest('button'); if (b) inserirNoCursor(ta, b.textContent); };
+    p.onclick = (ev) => { const b = ev.target.closest('button'); if (b) inserirNoCursor(ta, b.dataset.e); };
+    // ao passar o mouse, o emoji ganha vida (carrega a versão animada só nessa hora)
+    p.onmouseover = (ev) => {
+      const b = ev.target.closest('button[data-e]');
+      if (!b || b.dataset.ani) return;
+      b.dataset.ani = '1';
+      const img = new Image(); img.alt = ''; img.className = 'emo-ani';
+      img.onload = () => { b.innerHTML = ''; b.appendChild(img); };
+      img.src = urlAnimado(b.dataset.e);
+    };
   };
   const box = el.querySelector('#waMsgs');
   box.addEventListener('scroll', () => { if (box.scrollTop < 80) carregarAntigas(); });
