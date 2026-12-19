@@ -74,6 +74,8 @@ export const enviarArquivo = (id, { kind, dataUrl, mimeType, fileName, caption, 
   api(`/api/tickets/${id}/messages`, { method: 'POST', body: { message_type: kind, media_data: dataUrl, mime_type: mimeType, attachment_name: fileName, content: caption || '', reply_to_id: replyTo || undefined, sign_name: assinatura() } });
 export const marcarLida = (id) => api(`/api/tickets/${id}`, { method: 'PUT', body: { unread_count: 0 } }).catch(() => {});
 export const alterarConversa = (id, patch) => api(`/api/tickets/${id}`, { method: 'PUT', body: patch });
+// Encaminha mensagens para outras conversas (mesma rota do Morgana; o gateway envia pelo celular)
+export const encaminhar = (deTicket, ids, paraTickets) => api(`/api/tickets/${deTicket}/forward`, { method: 'POST', body: { message_ids: ids, target_ticket_ids: paraTickets } });
 export const reagir = (msgId, emoji) => api(`/api/messages/${msgId}/react`, { method: 'POST', body: { emoji } });
 export const apagarMensagem = (msgId, mode = 'everyone') => api(`/api/messages/${msgId}?mode=${mode}`, { method: 'DELETE', body: { mode } });
 export const buscarMensagens = (q) => api(`/api/messages/search?q=${encodeURIComponent(q)}&limit=40`);

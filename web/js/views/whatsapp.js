@@ -820,6 +820,70 @@ async function gravar() {
 }
 
 // ---------- ações da mensagem: reagir, responder, copiar, apagar ----------
+const ehMidia = (m) => ['image', 'video', 'audio', 'attachment', 'document', 'sticker'].includes(m?.message_type);
+const legendaDe = (m) => texto(m).replace(/^\[(Imagem|Vídeo|Áudio|Figurinha|Documento|Arquivo)\]$/i, '').trim();
+// Baixa a mídia com um nome legível (foto-2026-12-19-2310.jpg); se o navegador barrar, abre numa aba
+async function baixarMidia(m) {
+  const url = W.mediaUrl(m.media_url || m.media_data);
+  if (!url) return toast('Mídia ainda não carregada.', 'err');
+  const ext = (m.attachment_name || '').match(/\.[a-z0-9]{2,5}$/i)?.[0] || ({ image: '.jpg', video: '.mp4', audio: '.ogg', sticker: '.webp' }[m.message_type] || (url.match(/\.[a-z0-9]{2,5}(?=$|\?)/i)?.[0] || ''));
+  const d = new Date(Number(m.timestamp) > 1e11 ? Number(m.timestamp) : Number(m.timestamp) * 1000);
+  const quando = isNaN(d) ? '' : `-${d.toLocaleDateString('sv-SE')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  const nome = m.attachment_name || `${{ image: 'foto', video: 'video', audio: 'audio', sticker: 'figurinha' }[m.message_type] || 'arquivo'}${quando}${ext}`;
+  try {
+    toast('Baixando…', 'info');
+    const r = await fetch(url);
+    if (!r.ok) throw new Error();
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  } catch { window.open(url, '_blank', 'noopener'); }
+}
+
+// Escolher para quem encaminhar (até 5 conversas, como no WhatsApp)
+function abrirEncaminhar(m) {
+  const escolhidos = new Set();
+  let q = '';
+  const lista = () => conversas.filter((t) => t.id !== m.ticket_id && !(t.archived === 1 || t.archived === true))
+    .filter((t) => !q || norm(`${nomeConversa(t)} ${t.contact_phone || ''}`).includes(norm(q)))
+    .sort((a, b) => ts(b) - ts(a)).slice(0, 60);
+  const prev = ehMidia(m) ? `${icon({ image: 'camera', video: 'video', audio: 'microphone', sticker: 'note-sticky' }[m.message_type] || 'file')} ${esc({ image: 'Foto', video: 'Vídeo', audio: 'Áudio', sticker: 'Figurinha' }[m.message_type] || m.attachment_name || 'Arquivo')}` : esc(texto(m).replace(/^\*[^*\n]+\*:\n/, '').slice(0, 140));
+  const md = modal({
+    title: 'Encaminhar mensagem',
+    body: `<div class="wa-enc-prev">${prev}</div>
+      <div class="search wa-enc-busca">${icon('magnifying-glass')}<input id="encQ" placeholder="Buscar conversa" autocomplete="off"></div>
+      <div class="wa-enc-lista" id="encLista"></div>`,
+    foot: `<span class="muted" id="encN">Escolha até 5 conversas</span><button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="encOk" disabled>${icon('share')} Encaminhar</button>`,
+  });
+  const box = md.el.querySelector('#encLista'), ok = md.el.querySelector('#encOk'), n = md.el.querySelector('#encN');
+  const desenhar = () => {
+    const l = lista();
+    box.innerHTML = l.length ? l.map((t) => `<button type="button" class="wa-enc-item ${escolhidos.has(t.id) ? 'on' : ''}" data-t="${t.id}">${avatar(t)}<span class="wa-enc-nome"><strong>${emojisNoHtml(esc(nomeConversa(t)), 16)}</strong><small>${esc(fmtPhone(t.contact_phone) || (W.isGrupo(t) ? 'Grupo' : ''))}</small></span><span class="wa-enc-ck">${icon('check')}</span></button>`).join('') : `<div class="wa-vazio"><p>Nenhuma conversa encontrada.</p></div>`;
+    ok.disabled = !escolhidos.size;
+    n.textContent = escolhidos.size ? `${escolhidos.size} selecionada${escolhidos.size > 1 ? 's' : ''}` : 'Escolha até 5 conversas';
+  };
+  box.onclick = (e) => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    const id = Number(b.dataset.t);
+    if (escolhidos.has(id)) escolhidos.delete(id);
+    else if (escolhidos.size >= 5) return toast('No máximo 5 conversas por vez.', 'err');
+    else escolhidos.add(id);
+    desenhar();
+  };
+  md.el.querySelector('#encQ').oninput = (e) => { q = e.target.value; desenhar(); };
+  ok.onclick = async () => {
+    ok.disabled = true;
+    try {
+      await W.encaminhar(m.ticket_id, [m.id], [...escolhidos]);
+      toast(escolhidos.size > 1 ? `Encaminhada para ${escolhidos.size} conversas.` : 'Mensagem encaminhada.');
+      md.close();
+    } catch (err) { ok.disabled = false; toast(err.message || 'Não foi possível encaminhar.', 'err'); }
+  };
+  desenhar();
+}
+
 function acoesMensagem(m, alvo) {
   if (!m) return;
   const eu = m.from_me === 1 || m.from_me === true;
@@ -828,7 +892,10 @@ function acoesMensagem(m, alvo) {
   const minha = (m.reactions || []).find((r) => r.from_me === 1 || r.from_me === true)?.emoji;
   const p = popup(alvo, `${m.id > 0 && !apagada && !nota ? `<div class="wa-pop-reac">${REACOES.map((e) => `<button data-r="${e}" class="${e === minha ? 'sel' : ''}">${emojiApple(e, 30, 'emo')}</button>`).join('')}</div>` : ''}
     ${nota ? '' : `<button data-a="responder">${icon('reply')} Responder</button>`}
-    ${texto(m) && !apagada ? `<button data-a="copiar">${icon('copy')} Copiar</button>` : ''}
+    ${texto(m) && !apagada && !ehMidia(m) ? `<button data-a="copiar">${icon('copy')} Copiar</button>` : ''}
+    ${ehMidia(m) && !apagada && (m.media_url || m.media_data) ? `<button data-a="baixar">${icon('download')} Baixar${{ image: ' foto', video: ' vídeo', audio: ' áudio', sticker: ' figurinha' }[m.message_type] || ''}</button>` : ''}
+    ${ehMidia(m) && !apagada && legendaDe(m) ? `<button data-a="copiar">${icon('copy')} Copiar legenda</button>` : ''}
+    ${m.id > 0 && !apagada && !nota ? `<button data-a="encaminhar">${icon('share')} Encaminhar</button>` : ''}
     ${eu && m.id > 0 && !apagada && !nota ? `<button data-a="apagar" class="perigo">${icon('trash')} Apagar para todos</button>` : ''}`, { cls: 'wa-pop-menu' });
   p.onclick = async (e) => {
     const r = e.target.closest('[data-r]')?.dataset.r;
@@ -843,7 +910,9 @@ function acoesMensagem(m, alvo) {
       desenharMensagens();
       try { await W.reagir(m.id, emoji); } catch (err) { m.reactions = antes; desenharMensagens(); toast(err.message || 'Não reagiu.', 'err'); }
     } else if (a === 'responder') { respondendo = m; mostrarResposta(); ta?.focus(); }
-    else if (a === 'copiar') { navigator.clipboard?.writeText(texto(m).replace(/^\*[^*\n]+\*:\n/, '')).then(() => toast('Copiado.')); }
+    else if (a === 'copiar') { navigator.clipboard?.writeText((ehMidia(m) ? legendaDe(m) : texto(m)).replace(/^\*[^*\n]+\*:\n/, '')).then(() => toast('Copiado.')); }
+    else if (a === 'baixar') baixarMidia(m);
+    else if (a === 'encaminhar') abrirEncaminhar(m);
     else if (a === 'apagar') {
       if (!(await confirmar('Apagar esta mensagem para todos? O cliente também deixa de ver.', { ok: 'Apagar' }))) return;
       try { await W.apagarMensagem(m.id); m.deleted = 1; desenharMensagens(); } catch (err) { toast(err.message || 'Não foi possível apagar.', 'err'); }
@@ -883,6 +952,29 @@ function ligarConversa() {
   const box = el.querySelector('#waMsgs');
   box.addEventListener('scroll', () => { if (box.scrollTop < 80) carregarAntigas(); });
   ligarAudios(box);
+  // Menu da mensagem: segurar o dedo (celular) ou botão direito (computador)
+  const abrirMenuDe = (alvo) => {
+    const no = alvo.closest('.wa-msg[data-m]');
+    const m = no && msgs.find((x) => String(x.id) === no.dataset.m);
+    if (!m || m.id < 0) return false;
+    acoesMensagem(m, no.querySelector('.wa-bolha') || no);
+    return true;
+  };
+  box.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('a, audio, video, [data-aud]') && !matchMedia('(pointer: coarse)').matches) return;
+    if (abrirMenuDe(e.target)) e.preventDefault();
+  });
+  let segurar = null, x0 = 0, y0 = 0, abriu = false;
+  box.addEventListener('touchstart', (e) => {
+    const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; abriu = false;
+    clearTimeout(segurar);
+    segurar = setTimeout(() => { segurar = null; if (abrirMenuDe(e.target)) { abriu = true; navigator.vibrate?.(12); } }, 450);
+  }, { passive: true });
+  const cancelar = () => { clearTimeout(segurar); segurar = null; };
+  box.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (Math.abs(t.clientX - x0) > 8 || Math.abs(t.clientY - y0) > 8) cancelar(); }, { passive: true });
+  // soltar o dedo depois do toque longo não pode virar clique (tocaria o áudio e fecharia o menu)
+  box.addEventListener('touchend', (e) => { cancelar(); if (abriu) { e.preventDefault(); abriu = false; } }, { passive: false });
+  box.addEventListener('touchcancel', cancelar);
   box.addEventListener('click', async (e) => {
     const ac = e.target.closest('[data-acoes]');
     if (ac) { acoesMensagem(msgs.find((m) => String(m.id) === ac.dataset.acoes), ac); return; }

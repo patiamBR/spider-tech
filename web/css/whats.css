@@ -433,3 +433,26 @@ img.emo-in { width: 1.3em; height: 1.3em; margin: -.2em .04em 0; vertical-align:
 .wa-pop-emoji button:hover img.emo { transform: scale(1.18); }
 .wa-reac img.emo { width: 17px; height: 17px; margin: 0 1px; vertical-align: -3px; }
 .wa-emo-so img.emo-grande { filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
+
+/* Menu da mensagem: no celular abre segurando o dedo; a bolha não seleciona texto ao segurar */
+@media (pointer: coarse) { .wa-bolha { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
+.wa-pop-menu button[data-a="baixar"] i { color: #25d366; }
+
+/* Encaminhar */
+.wa-enc-prev { background: var(--surface-2); border-left: 3px solid #25d366; border-radius: 8px; padding: 8px 12px; color: var(--muted); font-size: 13.5px; margin-bottom: 12px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.wa-enc-busca { margin-bottom: 8px; }
+.wa-enc-lista { display: flex; flex-direction: column; max-height: 50vh; overflow-y: auto; margin: 0 -8px; }
+.wa-enc-item { display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; background: none; border-radius: 12px; cursor: pointer; text-align: left; color: var(--text); font: inherit; }
+.wa-enc-item:hover { background: var(--surface-2); }
+.wa-enc-item .wa-av { width: 40px; height: 40px; }
+.wa-enc-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wa-enc-nome strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.wa-enc-nome small { color: var(--muted); font-size: 12px; }
+.wa-enc-ck { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: transparent; font-size: 11px; flex: none; transition: all .15s; }
+.wa-enc-item.on .wa-enc-ck { background: #25d366; border-color: #25d366; color: #fff; }
+#encN { margin-right: auto; font-size: 13px; }
+.wa-enc-busca { position: relative; display: block; }
+.wa-enc-busca > i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.wa-enc-busca input { width: 100%; padding: 10px 14px 10px 40px !important; border-radius: 999px; }
+.wa-pop { background: var(--solido, var(--surface)) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+:root { --solido: #ffffff; } [data-theme="dark"] { --solido: #15171c; }
