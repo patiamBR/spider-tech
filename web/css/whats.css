@@ -403,3 +403,24 @@ a.disabled { pointer-events: none; opacity: .7; }
 .wa-item.ativo:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .wa-cli { align-self: flex-start; max-width: 100%; color: var(--muted); font-weight: 600; font-size: 11px; background: color-mix(in srgb, var(--text) 7%, transparent); padding: 1px 7px; border-radius: 6px; margin-top: 2px; }
 .wa-cli i { opacity: .7; }
+
+/* Ajustes finos: áudio, mídia, autor, separador de dia */
+.wa-bolha .wa-aud { height: auto; }
+.wa-msg.audio .wa-bolha { padding: 6px 10px 6px 8px; min-width: 260px; }
+.wa-msg.audio .wa-meta { float: none; position: absolute; right: 10px; bottom: 6px; top: auto; margin: 0; }
+.wa-msg.audio .wa-aud-vel { margin-right: 0; }
+.wa-msg.audio .wa-aud { padding-bottom: 2px; }
+.wa-img img, .wa-vid { border-radius: 7px; }
+.wa-msg:is(:has(.wa-img), :has(.wa-vid)) .wa-bolha { padding: 3px 3px 4px; }
+.wa-msg:is(:has(.wa-img), :has(.wa-vid)) .wa-bolha > .wa-txt { padding: 4px 66px 0 6px; }
+.wa-msg:is(:has(.wa-img), :has(.wa-vid)) .wa-autor { padding: 2px 6px 0; }
+.wa-msg.so-midia .wa-meta { float: none; position: absolute; right: 9px; bottom: 9px; top: auto; margin: 0; color: #fff; padding: 2px 7px; border-radius: 10px;
+  background: rgba(0,0,0,.45); backdrop-filter: blur(4px); text-shadow: 0 1px 1px rgba(0,0,0,.3); pointer-events: none; }
+.wa-msg.so-midia .wa-meta .wa-tick:not(.lido) { color: #fff; }
+.wa-msg.so-midia .wa-vid + .wa-meta { bottom: 52px; }
+.wa-autor { font-size: 12.5px; font-weight: 700; letter-spacing: .01em; }
+.wa-dia { position: sticky; top: 4px; z-index: 3; margin: 12px 0 8px; }
+.wa-dia span { display: inline-block; background: var(--glass-strong); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 1px 3px rgba(0,0,0,.15); padding: 5px 12px; border-radius: 8px; }
+.wa-msg { animation: waEntra .18s ease-out both; }
+@keyframes waEntra { from { opacity: 0; transform: translateY(4px); } }
+.wa-resp { top: 50%; transform: translateY(-50%); }

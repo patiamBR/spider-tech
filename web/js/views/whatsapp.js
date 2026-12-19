@@ -492,6 +492,7 @@ function midia(m) {
   return `<a class="wa-arq" href="${u}" target="_blank" rel="noopener" download="${esc(nome)}">${icon('file-arrow-down')} <span>${esc(nome)}</span></a>`;
 }
 
+const CORES_AUTOR = ['#e5466f', '#f0883e', '#d4a72c', '#3fb950', '#2bb7a6', '#39a0ed', '#7c6cf0', '#c264e0', '#e0559b', '#5fb36b'];
 function bolha(m, grupo, seguida = false) {
   const eu = m.from_me === 1 || m.from_me === true;
   const falhou = m.failed && m.id < 0 ? `<div class="wa-falhou">${icon('circle-exclamation')} Não enviada <button data-reenviar="${m.id}">${icon('rotate-right')} Tentar de novo</button><button data-descartar="${m.id}">Descartar</button></div>` : '';
@@ -508,9 +509,11 @@ function bolha(m, grupo, seguida = false) {
       : `<div class="wa-txt">${ic ? icon(ic) + ' ' : ''}${formatar(texto(m))}</div>`;
   }
   const cit = m.reply_to_body ? `<div class="wa-cit"><b>${esc(m.reply_to_sender || '')}</b>${esc(String(m.reply_to_body).slice(0, 160))}</div>` : '';
-  const autor = grupo && !eu && !seguida ? `<div class="wa-autor">${esc(m.sender_contact_name || m.sender_name || m.sender_phone || '')}</div>` : '';
+  const quemA = m.author || m.sender_phone || m.sender_name || '';
+  let hA = 0; for (const ch of String(quemA)) hA = (hA * 31 + ch.codePointAt(0)) >>> 0;
+  const autor = grupo && !eu && !seguida ? `<div class="wa-autor" style="color:${CORES_AUTOR[hA % CORES_AUTOR.length]}">${esc(m.sender_contact_name || m.sender_name || m.sender_phone || '')}</div>` : '';
   const reacoes = Array.isArray(m.reactions) && m.reactions.length ? `<div class="wa-reac">${m.reactions.map((r) => emojiAnimado(r.emoji, 18)).join('')}</div>` : '';
-  return `<div class="wa-msg ${eu ? 'eu' : ''} ${seguida ? 'seguida' : 'ponta'} ${m.message_type === 'sticker' ? 'fig' : ''} ${m._enviando ? 'enviando' : ''}" data-m="${m.id}">
+  return `<div class="wa-msg ${eu ? 'eu' : ''} ${seguida ? 'seguida' : 'ponta'} ${m.message_type === 'sticker' ? 'fig' : ''} ${['image', 'video'].includes(m.message_type) && !(m.deleted === 1 || m.deleted === true) && !texto(m).replace(/^\[(Imagem|Vídeo)\]$/i, '').trim() ? 'so-midia' : ''} ${m.message_type === 'audio' ? 'audio' : ''} ${m._enviando ? 'enviando' : ''}" data-m="${m.id}">
     <div class="wa-bolha">${autor}${cit}${corpo}<span class="wa-meta">${m.starred ? icon('star') : ''}${hora(m.timestamp)}${ticks(m)}</span>
       ${m.id > 0 ? `<button class="wa-resp" data-acoes="${m.id}" title="Responder, reagir…">${icon('chevron-down')}</button>` : ''}</div>${reacoes}${falhou}</div>`;
 }
