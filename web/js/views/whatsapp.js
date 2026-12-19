@@ -189,7 +189,8 @@ const PREV_ROTULOS = { imagem: 'image', foto: 'image', 'vídeo': 'video', video:
 function previa(t) {
   const meta = t.last_message_meta || {};
   let tipo = meta.message_type || meta.type;
-  let s = String(t.last_message || '').replace(/^\*[^*\n]+\*:\n/, '').trim();
+  let s = String(t.last_message || meta.raw_body || meta.body || '').replace(/^\*[^*\n]+\*:\n/, '').trim();
+  if (tipo && tipo !== 'text' && /^[^:\n]{1,40}: \[[^\]]+\]/.test(s)) s = s.replace(/^[^:\n]{1,40}: /, '');
   const mr = s.match(/^\[([^\]]+)\]\s*/);
   if (mr && PREV_ROTULOS[mr[1].toLowerCase()]) { tipo = tipo || PREV_ROTULOS[mr[1].toLowerCase()]; s = s.slice(mr[0].length).trim(); }
   const def = PREV_TIPOS[tipo];
@@ -924,6 +925,14 @@ function ligarTempoReal() {
     if (p.ticket && typeof p.ticket.id === 'number') {
       const i = conversas.findIndex((t) => t.id === p.ticket.id);
       if (i >= 0) conversas[i] = { ...conversas[i], ...p.ticket }; else conversas.unshift(p.ticket);
+    }
+    // a prévia da lista usa o tipo da mensagem (áudio, foto…), que o evento não traz na conversa
+    const tc = conversas.find((t) => t.id === m.ticket_id);
+    if (tc && !(m.is_internal_note === 1 || m.is_internal_note === true) && Number(m.timestamp || 0) >= Number(tc.last_message_meta?.timestamp || 0)) {
+      tc.last_message_meta = m;
+      tc.last_message_from_me = m.from_me ? 1 : 0;
+      if (m.ack != null) tc.last_message_ack = m.ack;
+      if (!tc.last_message) tc.last_message = m.raw_body || m.body || '';
     }
     if (m.ticket_id === abertaId) {
       // a mensagem otimista some quando chega a real
