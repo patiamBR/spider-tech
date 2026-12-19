@@ -259,3 +259,11 @@
   .card.stat strong { white-space: normal; font-size: 17px !important; }
 }
 @media (max-width: 860px) { .wa-lado, .wa-conversa { background: var(--solido) !important; } .wa-msgs { background-color: var(--solido-2); } }
+
+/* Toque: sem o quadrado azul do Android e sem selecionar texto ao tocar em botões */
+* { -webkit-tap-highlight-color: transparent; }
+button, .btn, .icon-btn, .bnav-a, .nav-a, .tab, .seg-b, .chip, .wa-item, label.icon-btn, .fab-os, a.card, .list-row, .prod-tile, [role="button"] {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+:focus:not(:focus-visible) { outline: none; }
+button:focus:not(:focus-visible), a:focus:not(:focus-visible) { box-shadow: none; }
+.icon-btn:active, .bnav-a:active, .wa-item:active, .list-row:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
