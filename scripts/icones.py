@@ -8,6 +8,7 @@ for sel, cp in re.findall(r'([^{}]+)\{content:"\\([0-9a-f]+)"\}', css):
     for n in re.findall(r'\.fa-([a-z0-9-]+):before', sel): m[n] = cp
 txt = ''.join(open(f, errors='ignore').read() for f in glob.glob('js/**/*.js', recursive=True) + glob.glob('*.html'))
 tokens = set(re.findall(r'[a-z0-9]+(?:-[a-z0-9]+)*', txt))
+tokens |= {t[3:] for t in tokens if t.startswith('fa-')}
 usados = {n: cp for n, cp in m.items() if n in tokens}
 base = re.sub(r'[^{}]+\{content:"\\[0-9a-f]+"\}', '', css)
 base = re.sub(r',url\(\.\./webfonts/[a-z0-9-]+\.ttf\) format\("truetype"\)', '', base)

@@ -218,6 +218,7 @@ function setupShell() {
     localStorage.setItem('st-tema', t);
   };
   $('#novaOsTop').onclick = () => abrirFormOS();
+  $('#fabOs').onclick = () => abrirFormOS();
   $('#userBtn').onclick = () => abrirMinhaConta();
   window.addEventListener('rota', render);
   window.addEventListener('popstate', render);
