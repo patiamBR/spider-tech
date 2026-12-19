@@ -1209,7 +1209,7 @@ export default {
         </nav>
         <div class="wa-estado hidden" id="waEstado"></div>
         <div class="wa-lista" id="waLista"></div>
-        <button type="button" class="wa-fab-nova" id="waNovoFab" aria-label="Nova conversa">${icon('comment-medical')}</button>
+        <button type="button" class="wa-fab-nova" id="waNovoFab" aria-label="Nova conversa"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M22 4c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4V4zm-2 13.17L18.83 16H4V4h16v13.17zM13 5h-2v4H7v2h4v4h2v-4h4V9h-4z"/></svg></button>
       </aside>
       <section class="wa-conversa" id="waConversa">
         <div class="wa-boas">${icon('comments')}<h2>WhatsApp da loja</h2><p>Escolha uma conversa ao lado ou comece uma nova.<br>Mensagens chegam aqui em tempo real.</p></div>
