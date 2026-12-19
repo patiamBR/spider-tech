@@ -830,16 +830,14 @@ async function baixarMidia(m) {
   const d = new Date(Number(m.timestamp) > 1e11 ? Number(m.timestamp) : Number(m.timestamp) * 1000);
   const quando = isNaN(d) ? '' : `-${d.toLocaleDateString('sv-SE')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
   const nome = m.attachment_name || `${{ image: 'foto', video: 'video', audio: 'audio', sticker: 'figurinha' }[m.message_type] || 'arquivo'}${quando}${ext}`;
-  try {
-    toast('Baixando…', 'info');
-    const r = await fetch(url);
-    if (!r.ok) throw new Error();
-    const blob = await r.blob();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = nome;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  } catch { window.open(url, '_blank', 'noopener'); }
+  // O servidor manda "baixar como arquivo" com ?download=1: o navegador salva direto no aparelho,
+  // sem abrir aba nem mostrar a mídia
+  const u = new URL(url, location.href);
+  if (/\/uploads\//.test(u.pathname)) { u.searchParams.set('download', '1'); u.searchParams.set('name', nome); }
+  const a = document.createElement('a');
+  a.href = u.toString(); a.download = nome; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Baixando…', 'info');
 }
 
 // Escolher para quem encaminhar (até 5 conversas, como no WhatsApp)
