@@ -483,11 +483,13 @@ async function abrirConversa(id) {
     <div class="wa-msgs" id="waMsgs"><div class="wa-vazio">${icon('spinner fa-spin')}</div></div>
     <div class="wa-respondendo hidden" id="waResp"></div>
     <form class="wa-comp ${modoNota ? 'nota' : ''}" id="waComp">
+      <div class="wa-caixa">
       <button type="button" class="icon-btn" id="waEmoji" title="Emojis">${icon('face-smile')}</button>
       <label class="icon-btn" title="Anexar arquivo">${icon('paperclip')}<input type="file" id="waArq" multiple hidden></label>
       <button type="button" class="icon-btn" id="waModelos" title="Mensagens prontas (ou digite /)">${icon('bolt')}</button>
       <button type="button" class="icon-btn ${modoNota ? 'ativo' : ''}" id="waNota" title="Nota interna (o cliente não vê)">${icon('note-sticky')}</button>
       <textarea id="waTexto" rows="1" placeholder="${modoNota ? (!matchMedia('(max-width: 860px)').matches ? 'Nota interna — só a equipe vê' : 'Nota interna') : (!matchMedia('(max-width: 860px)').matches ? 'Digite uma mensagem ou / para respostas prontas' : 'Mensagem')}"></textarea>
+      </div>
       <div class="wa-grav" id="waGrav"></div>
       <button type="button" class="wa-enviar" id="waMic" title="Gravar áudio">${icon('microphone')}</button>
       <button class="wa-enviar" id="waEnv" title="Enviar (Enter)">${icon('paper-plane')}</button>
