@@ -211,6 +211,7 @@ function setupShell() {
   $('#menuBtn').onclick = () => $('#shell').classList.toggle('menu-open');
   $('#sideBack').onclick = () => $('#shell').classList.remove('menu-open');
   $('#sairBtn').onclick = () => DB.logout();
+  if ($('#sairBtn2')) $('#sairBtn2').onclick = () => DB.logout();
   $('#temaBtn').onclick = () => {
     const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = t;
