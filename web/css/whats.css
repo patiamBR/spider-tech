@@ -362,3 +362,5 @@ a.disabled { pointer-events: none; opacity: .7; }
   .wa-comp .wa-caixa textarea { font-size: 16px; padding: 9px 6px; }
   .wa-comp .wa-enviar { width: 44px; height: 44px; }
 }
+
+.wa-prev-midia { display: inline-flex; width: 1.1em; justify-content: center; opacity: .75; font-size: .92em; }

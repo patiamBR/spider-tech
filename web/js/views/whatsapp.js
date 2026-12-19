@@ -179,13 +179,28 @@ function atualizarAtividade() {
   if (prox < Infinity) timerPresenca = setTimeout(atualizarAtividade, prox - agora + 50);
 }
 
+// Prévia da última mensagem na lista, no formato do WhatsApp: ícone + "Foto", "Vídeo", "Áudio 0:12", "Figurinha"…
+const PREV_TIPOS = {
+  image: ['camera', 'Foto'], video: ['video', 'Vídeo'], audio: ['microphone', 'Áudio'], ptt: ['microphone', 'Áudio'],
+  sticker: ['note-sticky', 'Figurinha'], document: ['file-lines', 'Documento'], attachment: ['file-lines', 'Documento'],
+  location: ['location-dot', 'Localização'], contact: ['address-card', 'Contato'], poll: ['square-poll-horizontal', 'Enquete'], event: ['calendar', 'Evento'],
+};
+const PREV_ROTULOS = { imagem: 'image', foto: 'image', 'vídeo': 'video', video: 'video', 'áudio': 'audio', audio: 'audio', figurinha: 'sticker', documento: 'document', arquivo: 'document', 'localização': 'location', contato: 'contact', enquete: 'poll' };
 function previa(t) {
   const meta = t.last_message_meta || {};
-  const tipo = meta.message_type || meta.type;
-  const ic = { image: 'camera', video: 'video', audio: 'microphone', attachment: 'file', document: 'file', sticker: 'note-sticky', location: 'location-dot', contact: 'address-card', poll: 'square-poll-horizontal' }[tipo];
-  let s = String(t.last_message || '').replace(/^\*[^*\n]+\*:\n/, '');
+  let tipo = meta.message_type || meta.type;
+  let s = String(t.last_message || '').replace(/^\*[^*\n]+\*:\n/, '').trim();
+  const mr = s.match(/^\[([^\]]+)\]\s*/);
+  if (mr && PREV_ROTULOS[mr[1].toLowerCase()]) { tipo = tipo || PREV_ROTULOS[mr[1].toLowerCase()]; s = s.slice(mr[0].length).trim(); }
+  const def = PREV_TIPOS[tipo];
+  if (def) {
+    let rot = s || def[1];
+    if ((tipo === 'audio' || tipo === 'ptt') && !s) { const d = Number(meta.duration || meta.seconds || 0); rot = d ? `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}` : 'Áudio'; }
+    if ((tipo === 'document' || tipo === 'attachment') && !s && meta.filename) rot = meta.filename;
+    s = `<span class="wa-prev-midia">${icon(def[0])}</span> ${esc(rot)}`;
+  } else s = esc(s);
   const eu = t.last_message_from_me === 1 || t.last_message_from_me === true;
-  return `${eu ? `<span class="wa-tick ${Number(t.last_message_ack) >= 3 ? 'lido' : ''}">${icon(Number(t.last_message_ack) >= 2 ? 'check-double' : 'check')}</span>` : ''}${ic ? icon(ic) + ' ' : ''}${esc(s)}`;
+  return `${eu ? `<span class="wa-tick ${Number(t.last_message_ack) >= 3 ? 'lido' : ''}">${icon(Number(t.last_message_ack) >= 2 ? 'check-double' : 'check')}</span> ` : ''}${s}`;
 }
 
 // ---------- lista ----------
