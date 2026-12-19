@@ -1,0 +1,61 @@
+/* Celular: nada rola para o lado. Listas que antes rolavam na horizontal quebram linha,
+   tabelas viram cartões e o quadro (kanban) empilha as colunas. */
+@media (max-width: 860px) {
+  html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+  .shell, .main, .view, .card, .modal, .modal-body, .p-main { max-width: 100%; min-width: 0; }
+  img, video, canvas, svg, iframe { max-width: 100%; }
+  input, select, textarea { max-width: 100%; min-width: 0; }
+  p, li, dd, td, .cell-main, .cell-sub, .wa-txt, .list-row { overflow-wrap: anywhere; }
+  pre, code { white-space: pre-wrap; word-break: break-word; }
+  ::-webkit-scrollbar:horizontal { height: 0; }
+
+  /* Faixas que rolavam para o lado: agora quebram em várias linhas */
+  .tabs, .toolbar .chips, .chips, .seg, .wa-cx-abas, .wa-abas, .os-filtros, .p-ag-dias { flex-wrap: wrap; overflow-x: visible; max-width: 100%; }
+  .tabs { gap: 2px 4px; padding: 0 6px; }
+  .tab { padding: 10px 10px; }
+  .seg { display: flex; width: 100%; }
+  .seg-b { flex: 1 1 auto; text-align: center; padding: 7px 10px; }
+  .wa-abas button:last-child { margin-left: 0; }
+  .p-ag-dias { scroll-snap-type: none; }
+  .toolbar { flex-wrap: wrap; }
+  .toolbar .search, .ag-filtros .search { min-width: 0; flex: 1 1 100%; }
+  .page-head { flex-wrap: wrap; }
+  .page-head .actions { flex-wrap: wrap; }
+  .search-global { width: auto !important; max-width: 100%; min-width: 0; }
+  .btn { white-space: normal; }
+  .badge { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Quadro: colunas uma embaixo da outra */
+  .kanban { flex-direction: column; overflow-x: visible; align-items: stretch; }
+  .kcol { flex: none; width: 100%; max-height: none; }
+  .kcol-body { overflow-y: visible; }
+
+  /* Tabelas como cartões (os rótulos vêm do cabeçalho, via data-label) */
+  .table-wrap { overflow-x: visible; }
+  table.tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
+  .tbl thead { display: none; }
+  .tbl tbody tr { padding: 10px 12px; border-bottom: 1px solid var(--hair, var(--line)); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; }
+  .tbl tbody tr:last-child { border-bottom: 0; }
+  .tbl td { padding: 2px 0 !important; border: 0 !important; text-align: left !important; min-width: 0; grid-column: 1 / -1; display: flex; gap: 8px; justify-content: space-between; align-items: baseline; }
+  .tbl td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 12px; font-weight: 600; flex: none; }
+  .tbl td:first-child { grid-column: 1; display: block; font-weight: 600; }
+  .tbl td:first-child::before { display: none; }
+  .tbl td:last-child:has(.acts, .icon-btn, .btn) { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+  .tbl td:last-child:has(.acts, .icon-btn, .btn)::before { display: none; }
+  .tbl td:empty, .tbl td.hide-md, .tbl td.hide-sm { display: none; }
+  .tbl tfoot { display: block; } .tbl tfoot tr { display: flex; justify-content: space-between; padding: 10px 12px; }
+  .tbl tfoot td { width: auto; }
+
+  /* Pequenos ajustes de largura fixa */
+  .bar-row { grid-template-columns: minmax(0, 90px) minmax(0, 1fr) auto; }
+  .bar-row strong { min-width: 0 !important; }
+  .toast { min-width: 0; max-width: calc(100vw - 24px); }
+  .p-acts .btn { min-width: 0; }
+  .wa-cx-qr .wa-qr-passos { min-width: 0; }
+  .wa-qr img, .wa-cx-qr img, .wa-cx-qr-vazio { width: min(240px, 100%); height: auto; aspect-ratio: 1; }
+  .wa-pop-emoji, .wa-pop-barra { max-width: calc(100vw - 16px); }
+  .wa-msg.audio .wa-bolha { min-width: 0; }
+  .wa-aud { width: min(270px, 64vw); }
+  .pdv input, .pdv select, .totals .input-prefix, .totals select { width: auto !important; max-width: 60% !important; }
+  .ag-encaixe input { max-width: 100%; }
+}

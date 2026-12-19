@@ -199,3 +199,19 @@ export function go(path, { replace = false } = {}) {
   history[replace ? 'replaceState' : 'pushState'](null, '', path);
   window.dispatchEvent(new Event('rota'));
 }
+
+// Celular: as tabelas viram cartões, e cada célula leva o nome da coluna (data-label)
+function rotularTabelas(raiz = document) {
+  for (const t of raiz.querySelectorAll ? raiz.querySelectorAll('table.tbl') : []) {
+    const cab = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    if (!cab.length) continue;
+    for (const tr of t.querySelectorAll('tbody tr')) {
+      [...tr.children].forEach((td, i) => { if (cab[i] && !td.hasAttribute('data-label')) td.setAttribute('data-label', cab[i]); });
+    }
+  }
+}
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+  let pend = false;
+  new MutationObserver(() => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; rotularTabelas(); }); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+}

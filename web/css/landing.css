@@ -199,3 +199,5 @@ img{display:block;max-width:100%}
 .faq details a{color:var(--roxo2);text-decoration:underline}
 @media (max-width:900px){.faq-in{grid-template-columns:1fr;gap:30px}}
 .msg i{color:#ff8a98}.msg.eu i{color:#fff}
+
+@media (max-width: 860px) { html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; } img, video, iframe { max-width: 100%; } }
