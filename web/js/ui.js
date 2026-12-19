@@ -117,7 +117,9 @@ export function formFields(fields, data = {}) {
       } else if (f.type === 'money') {
         input = `<div class="input-prefix"><span>R$</span><input name="${f.name}" inputmode="decimal" value="${esc(v === '' ? '' : String(Number(v).toFixed(2)).replace('.', ','))}" ${req} ${ph}></div>`;
       } else {
-        input = `<input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${f.step ? `step="${f.step}"` : ''} ${req} ${ph} ${f.list ? `list="${f.list}"` : ''}>`;
+        const im = f.inputmode || (/telefone|celular|whats/i.test(f.name) ? 'tel' : /^(cep|documento|cpf|cnpj|numero|imei|codigo)$/i.test(f.name) ? 'numeric' : f.type === 'number' ? 'decimal' : '');
+        const ac = /telefone|celular/i.test(f.name) ? 'tel' : f.type === 'email' ? 'email' : /^cep$/i.test(f.name) ? 'postal-code' : '';
+        input = `<input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" ${im ? `inputmode="${im}"` : ''} ${ac ? `autocomplete="${ac}"` : ''} ${f.step ? `step="${f.step}"` : ''} ${req} ${ph} ${f.list ? `list="${f.list}"` : ''}>`;
       }
       return `<label class="${cls}"><span>${esc(f.label)}${f.required ? ' <b>*</b>' : ''}</span>${input}</label>`;
     })

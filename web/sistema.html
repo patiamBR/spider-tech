@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Color+Emoji&display=swap" rel="stylesheet">
-  <link href="/vendor/fa/css/all.min.css" rel="stylesheet">
+  <link href="/vendor/fa/css/icons.min.css" rel="stylesheet">
   <link href="/css/app.css" rel="stylesheet">
   <link href="/css/glass.css" rel="stylesheet">
   <link href="/css/whats.css" rel="stylesheet">
@@ -82,10 +82,12 @@
       </header>
       <div id="view" class="view"></div>
     </main>
+    <nav id="bnav" class="bnav" aria-label="Navegação"></nav>
   </div>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <div id="print" class="print-area"></div>
   <script type="module" src="/js/app.js"></script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

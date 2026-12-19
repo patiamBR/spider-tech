@@ -1,26 +1,31 @@
 import * as DB from './db.js';
 import { $, $$, esc, toast, norm, icon, modal, money, fmtPhone, go } from './ui.js';
 import { state, OS_ABERTAS } from './state.js';
-import dashboard from './views/dashboard.js';
-import clientes from './views/clientes.js';
-import os from './views/os.js';
-import { produtos, servicos } from './views/catalogo.js';
-import pdv from './views/pdv.js';
-import vendas from './views/vendas.js';
-import financeiro from './views/financeiro.js';
-import whatsapp from './views/whatsapp.js';
-import agenda from './views/agenda.js';
 import { iniciarAgenda, hojeAtivos, solicitados, respostaDoCliente } from './agenda.js';
 import * as W from './whats.js';
-import relatorios from './views/relatorios.js';
-import configuracoes, { abrirMinhaConta } from './views/configuracoes.js';
-import { abrirFormOS } from './views/os.js';
 import { iniciarSyncPortal } from './portal-sync.js';
 import { iniciarRespostas } from './respostas.js';
 
+// Cada tela só é baixada quando você entra nela (a primeira abertura fica bem mais leve)
 const ROUTES = {
-  painel: dashboard, clientes, os, produtos, servicos, pdv, vendas, financeiro, whatsapp, atendimento: whatsapp, agenda, relatorios, configuracoes,
+  painel: () => import('./views/dashboard.js').then((m) => m.default),
+  clientes: () => import('./views/clientes.js').then((m) => m.default),
+  os: () => import('./views/os.js').then((m) => m.default),
+  produtos: () => import('./views/catalogo.js').then((m) => m.produtos),
+  servicos: () => import('./views/catalogo.js').then((m) => m.servicos),
+  pdv: () => import('./views/pdv.js').then((m) => m.default),
+  vendas: () => import('./views/vendas.js').then((m) => m.default),
+  financeiro: () => import('./views/financeiro.js').then((m) => m.default),
+  whatsapp: () => import('./views/whatsapp.js').then((m) => m.default),
+  atendimento: () => import('./views/whatsapp.js').then((m) => m.default),
+  agenda: () => import('./views/agenda.js').then((m) => m.default),
+  relatorios: () => import('./views/relatorios.js').then((m) => m.default),
+  configuracoes: () => import('./views/configuracoes.js').then((m) => m.default),
 };
+const abrirFormOS = (...a) => import('./views/os.js').then((m) => m.abrirFormOS(...a));
+const abrirMinhaConta = (...a) => import('./views/configuracoes.js').then((m) => m.abrirMinhaConta(...a));
+// depois que o sistema abre, baixa as telas mais usadas em segundo plano
+setTimeout(() => ['os', 'whatsapp', 'clientes', 'agenda'].forEach((r) => ROUTES[r]().catch(() => {})), 4000);
 
 const NAV = [
   ['Visão geral'],
@@ -57,9 +62,24 @@ function drawNav() {
     const ico = ic.startsWith('brands:') ? `<i class="fa-brands fa-${ic.slice(7)}"></i>` : icon(ic);
     return `<a class="nav-a ${r === route ? 'active' : ''}" href="/${r}">${ico}<span>${esc(label)}</span>${n ? `<span class="count">${n}</span>` : ''}</a>`;
   }).join('');
+  // Celular: barra inferior com as telas do dia a dia + "Mais" (abre o menu completo)
+  const bn = $('#bnav');
+  if (bn) {
+    const itens = ['painel', 'os', 'whatsapp', 'agenda'].map((r) => NAV.find((x) => x[0] === r));
+    const noMenu = !itens.some(([r]) => r === route);
+    bn.innerHTML = itens.map(([r, ic, label, count]) => {
+      const n = count?.();
+      const ico = ic.startsWith('brands:') ? `<i class="fa-brands fa-${ic.slice(7)}"></i>` : icon(ic);
+      const curto = { 'Ordens de serviço': 'OS' }[label] || label;
+      return `<a class="bnav-a ${r === route ? 'on' : ''}" href="/${r}">${ico}${n ? `<b>${n > 99 ? '99+' : n}</b>` : ''}<span>${esc(curto)}</span></a>`;
+    }).join('') + `<button type="button" class="bnav-a ${noMenu ? 'on' : ''}" id="bnavMais">${icon('bars')}<span>Mais</span></button>`;
+    $('#bnavMais').onclick = () => $('#shell').classList.add('menu-open');
+  }
 }
 
-function render() {
+let renderSeq = 0;
+async function render() {
+  const seq = ++renderSeq;
   let { route, params } = parseHash();
   // Endereço antigo do quadro de atendimento
   if (route === 'atendimento') { history.replaceState(null, '', '/whatsapp' + location.search); route = 'whatsapp'; }
@@ -69,8 +89,13 @@ function render() {
     $('#shell').classList.remove('menu-open');
     return;
   }
-  const view = ROUTES[route];
   const el = $('#view');
+  let view;
+  const lento = setTimeout(() => { if (seq === renderSeq) el.innerHTML = esqueletoTela(route); }, 120);
+  try { view = await ROUTES[route](); }
+  catch (e) { clearTimeout(lento); console.error(e); toast('Sem conexão para abrir esta tela. Tente de novo.', 'err'); return; }
+  clearTimeout(lento);
+  if (seq !== renderSeq) return;
   current?.view.unmount?.();
   el.innerHTML = '';
   el.classList.toggle('view-full', route === 'whatsapp');
@@ -80,6 +105,14 @@ function render() {
   document.title = `${view.title || 'Painel'} · Patrick Fernando Tecnologia`;
   $('#shell').classList.remove('menu-open');
   window.scrollTo(0, 0);
+  el.classList.remove('entra'); void el.offsetWidth; el.classList.add('entra');
+}
+
+// Esqueleto cinza enquanto a tela carrega
+function esqueletoTela(route) {
+  const lin = (w) => `<div class="sk" style="width:${w}"></div>`;
+  if (route === 'whatsapp') return `<div class="sk-wrap">${Array.from({ length: 8 }, () => `<div class="sk-row"><div class="sk sk-av"></div><div style="flex:1">${lin('55%')}${lin('80%')}</div></div>`).join('')}</div>`;
+  return `<div class="sk-wrap"><div class="sk sk-h"></div><div class="sk-cards">${'<div class="sk sk-card"></div>'.repeat(4)}</div>${Array.from({ length: 6 }, () => `<div class="sk-row">${lin('100%')}</div>`).join('')}</div>`;
 }
 
 DB.onChange((name) => {

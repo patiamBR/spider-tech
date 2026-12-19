@@ -59,3 +59,73 @@
   .pdv input, .pdv select, .totals .input-prefix, .totals select { width: auto !important; max-width: 60% !important; }
   .ag-encaixe input { max-width: 100%; }
 }
+
+/* ---------- Carregamento: esqueletos ---------- */
+.sk { background: linear-gradient(90deg, var(--surface-2) 0%, color-mix(in srgb, var(--surface-2) 55%, var(--text) 8%) 50%, var(--surface-2) 100%); background-size: 200% 100%; animation: skBrilho 1.2s ease-in-out infinite; border-radius: 10px; height: 14px; margin: 6px 0; }
+@keyframes skBrilho { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.sk-wrap { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
+.sk-h { height: 30px; width: 40%; }
+.sk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.sk-card { height: 96px; border-radius: 18px; margin: 0; }
+.sk-row { display: flex; gap: 12px; align-items: center; padding: 8px 4px; }
+.sk-av { width: 46px; height: 46px; border-radius: 50%; flex: none; margin: 0; }
+
+/* ---------- Transição entre telas ---------- */
+.view.entra { animation: telaEntra .22s cubic-bezier(.2, .8, .3, 1); }
+@keyframes telaEntra { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .view.entra, .sk { animation: none; } }
+
+/* ---------- Toque: botões respondem ---------- */
+.btn:active:not(:disabled), .icon-btn:active, .bnav-a:active { transform: scale(.96); }
+.btn, .icon-btn { transition: transform .1s, background .15s, border-color .15s, box-shadow .15s; }
+
+/* ---------- Barra inferior (celular) ---------- */
+.bnav { display: none; }
+@media (max-width: 860px) {
+  .bnav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 35;
+    background: var(--glass-strong, var(--surface)); border: 1px solid var(--glass-line, var(--line)); border-radius: 22px; box-shadow: 0 8px 30px rgba(0,0,0,.18); padding: 6px 4px; }
+  .bnav-a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; border-radius: 14px; text-decoration: none; cursor: pointer; }
+  .bnav-a i { font-size: 19px; }
+  .bnav-a.on { color: var(--brand); background: var(--brand-soft); }
+  .bnav-a b { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #25d366; color: #fff; font-size: 10px; line-height: 17px; text-align: center; }
+  .view { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+  .view.view-full { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
+  .wa-tela { height: calc(100dvh - 76px - 78px - env(safe-area-inset-bottom)) !important; }
+  .toasts { bottom: auto; }
+  #menuBtn { display: none; }
+  .wa-tela.com-conversa { height: calc(100dvh - 76px - 78px - env(safe-area-inset-bottom)) !important; }
+
+  /* Vidro desfocado pesa no celular: troca por fundo sólido (rolagem lisa) */
+  .card, .sidebar, .topbar, .search-res, .ac-list, .kcol, .kcard, .prod-tile, .wa-lado, .wa-conversa, .bnav, .wa-dia span, .wa-msg.so-midia .wa-meta {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .card, .kcol, .wa-lado, .wa-conversa { background: var(--surface); }
+  .bnav, .topbar, .sidebar { background: var(--surface); }
+  body::before { animation: none !important; }
+
+  /* Formulários: botão Salvar sempre à vista */
+  .modal { display: flex; flex-direction: column; }
+  .modal-body { overflow-y: auto; flex: 1; min-height: 0; }
+  .modal-foot { position: sticky; bottom: 0; background: inherit; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .modal-foot .btn { flex: 1; }
+  input, select, textarea { font-size: 16px !important; }
+}
+@media (max-width: 860px) {
+  .shell:has(.wa-tela.com-conversa) .bnav { display: none; }
+  .shell:has(.wa-tela.com-conversa) .view.view-full { padding-bottom: 8px !important; }
+  .wa-tela.com-conversa { height: calc(100dvh - 76px - env(safe-area-inset-bottom)) !important; }
+}
+
+/* Painel: variação e gráfico de faturamento */
+.stat-var { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 1px 7px; }
+.stat-var em { font-style: normal; font-weight: 500; opacity: .75; }
+.stat-var.up { color: var(--ok); background: var(--ok-soft, rgba(34,197,94,.12)); }
+.stat-var.down { color: var(--err); background: var(--err-soft, rgba(239,68,68,.12)); }
+.stat > div:last-child { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.fg-barras { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; height: 180px; padding: 8px 18px 14px; align-items: end; }
+.fg-col { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.fg-bar { width: min(46px, 100%); border-radius: 10px 10px 4px 4px; background: color-mix(in srgb, var(--brand) 35%, transparent); transition: height .4s cubic-bezier(.2,.8,.3,1); }
+.fg-col.atual .fg-bar { background: linear-gradient(180deg, var(--brand-a, var(--brand)), var(--brand-b, var(--brand))); box-shadow: 0 6px 18px rgba(var(--brand-rgb, 220,38,38), .3); }
+.fg-v { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.fg-col.atual .fg-v { color: var(--text); }
+.fg-m { font-size: 12px; color: var(--muted); text-transform: capitalize; }
+@media (max-width: 520px) { .fg-barras { gap: 6px; padding: 6px 10px 12px; height: 150px; } .fg-v { font-size: 10px; } }

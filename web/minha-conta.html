@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="/vendor/fa/css/all.min.css" rel="stylesheet">
+  <link href="/vendor/fa/css/icons.min.css" rel="stylesheet">
   <link href="/css/app.css" rel="stylesheet">
   <link href="/css/glass.css" rel="stylesheet">
   <link href="/css/cliente.css" rel="stylesheet">
@@ -28,5 +28,6 @@
   <footer class="p-foot">Patrick Fernando Tecnologia</footer>
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <script type="module" src="/js/conta.js"></script>
+  <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>
