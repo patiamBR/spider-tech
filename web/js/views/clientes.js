@@ -26,19 +26,90 @@ export const CAMPOS_CLIENTE = [
   { name: 'observacoes', label: 'Observações', type: 'textarea', full: true },
 ];
 
+// CPF/CNPJ: confere os dígitos verificadores
+export function cpfValido(v) {
+  const d = digits(v);
+  if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
+  const dv = (n) => { let s = 0; for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i); const r = (s * 10) % 11; return r === 10 ? 0 : r; };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+export function cnpjValido(v) {
+  const d = digits(v);
+  if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const dv = (n) => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += Number(d[i]) * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+}
+const fmtDoc = (v) => {
+  const d = digits(v).slice(0, 14);
+  if (d.length <= 11) return d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+  return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+};
+// Devolve a mensagem de erro do documento, ou '' se está tudo certo (vazio é permitido)
+function problemaDoc(valor, idAtual) {
+  const d = digits(valor);
+  if (!d) return '';
+  if (d.length === 11) { if (!cpfValido(d)) return 'CPF inválido.'; }
+  else if (d.length === 14) { if (!cnpjValido(d)) return 'CNPJ inválido.'; }
+  else return 'CPF deve ter 11 números e CNPJ 14.';
+  const outro = DB.all('clientes').find((c) => c.id !== idAtual && digits(c.documento) === d);
+  return outro ? `Já cadastrado para ${outro.nome} (código ${outro.codigo ?? outro.id}).` : '';
+}
+function avisoCampo(input, msg, tom = 'err') {
+  let s = input.parentElement.querySelector('.campo-aviso');
+  if (!s) { s = document.createElement('small'); s.className = 'campo-aviso'; input.parentElement.appendChild(s); }
+  s.textContent = msg;
+  s.style.color = tom === 'ok' ? 'var(--green, #16a34a)' : tom === 'info' ? '' : 'var(--red, #dc2626)';
+  s.style.display = msg ? 'block' : 'none';
+  input.classList.toggle('invalid', !!msg && tom === 'err');
+}
+
+function ligarDocumento(form, idAtual) {
+  const inp = form.elements.documento;
+  if (!inp) return;
+  inp.inputMode = 'numeric';
+  inp.placeholder = '000.000.000-00';
+  if (inp.value) inp.value = fmtDoc(inp.value);
+  const conferir = (final) => {
+    const d = digits(inp.value);
+    if (!d) return avisoCampo(inp, '');
+    if (!final && d.length !== 11 && d.length !== 14) return avisoCampo(inp, '');
+    const p = problemaDoc(inp.value, idAtual);
+    avisoCampo(inp, p || (d.length === 11 ? 'CPF válido.' : 'CNPJ válido.'), p ? 'err' : 'ok');
+  };
+  inp.addEventListener('input', () => { inp.value = fmtDoc(inp.value); conferir(false); });
+  inp.addEventListener('blur', () => conferir(true));
+}
+
 function ligarCep(form) {
-  form.elements.cep?.addEventListener('blur', async () => {
-    const cep = digits(form.elements.cep.value);
-    if (cep.length !== 8) return;
+  const inp = form.elements.cep;
+  if (!inp) return;
+  inp.inputMode = 'numeric';
+  inp.placeholder = '00000-000';
+  let ultimo = digits(inp.value);
+  const buscar = async () => {
+    const cep = digits(inp.value);
+    if (cep.length !== 8 || cep === ultimo) return;
+    ultimo = cep;
+    avisoCampo(inp, 'Buscando endereço…', 'info');
     try {
       const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`).then((x) => x.json());
-      if (r.erro) return;
-      if (!form.elements.rua.value) form.elements.rua.value = r.logradouro || '';
-      if (!form.elements.bairro.value) form.elements.bairro.value = r.bairro || '';
-      form.elements.cidade.value = r.localidade || form.elements.cidade.value;
-      form.elements.uf.value = r.uf || form.elements.uf.value;
-    } catch { /* sem internet: ignora */ }
+      if (digits(inp.value) !== cep) return;
+      if (r.erro) { avisoCampo(inp, 'CEP não encontrado.'); return; }
+      if (r.logradouro) form.elements.rua.value = r.logradouro;
+      if (r.bairro) form.elements.bairro.value = r.bairro;
+      if (r.localidade) form.elements.cidade.value = r.localidade;
+      if (r.uf) form.elements.uf.value = r.uf;
+      avisoCampo(inp, '');
+      (r.logradouro ? form.elements.numero : form.elements.rua).focus();
+    } catch { avisoCampo(inp, 'Sem conexão para buscar o CEP.', 'info'); }
+  };
+  inp.addEventListener('input', () => {
+    const d = digits(inp.value).slice(0, 8);
+    inp.value = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+    if (d.length < 8) { avisoCampo(inp, ''); ultimo = ''; }
+    buscar();
   });
+  inp.addEventListener('blur', buscar);
 }
 
 export async function abrirFormCliente(cli, onCreated) {
@@ -47,7 +118,10 @@ export async function abrirFormCliente(cli, onCreated) {
     size: 'lg',
     fields: CAMPOS_CLIENTE,
     data: cli || { tipo: 'Cliente', uf: 'MS', cidade: 'Campo Grande' },
-    async onSave(d) {
+    async onSave(d, form) {
+      const prob = problemaDoc(d.documento, cli?.id);
+      if (prob) { avisoCampo(form.elements.documento, prob); form.elements.documento.focus(); throw new Error(prob); }
+      if (d.documento) d.documento = fmtDoc(d.documento);
       d.nomeBusca = norm(d.nome);
       if (cli?.id) { await DB.upd('clientes', cli.id, d); toast('Cliente atualizado.'); }
       else {
@@ -60,6 +134,7 @@ export async function abrirFormCliente(cli, onCreated) {
     },
   });
   ligarCep(m.el.querySelector('form'));
+  ligarDocumento(m.el.querySelector('form'), cli?.id);
   return m;
 }
 
