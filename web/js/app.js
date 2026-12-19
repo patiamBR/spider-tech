@@ -120,11 +120,20 @@ function esqueletoTela(route) {
   return `<div class="sk-wrap"><div class="sk sk-h"></div><div class="sk-cards">${'<div class="sk sk-card"></div>'.repeat(4)}</div>${Array.from({ length: 6 }, () => `<div class="sk-row">${lin('100%')}</div>`).join('')}</div>`;
 }
 
+// Junta as mudanças que chegam em sequência (na abertura chegam ~15 coleções seguidas) e
+// redesenha a tela uma vez por quadro, em vez de uma vez por coleção
+const mudou = new Set(); let quadro = 0;
 DB.onChange((name) => {
-  if (!current) return;
-  if (name === 'config') applyEmpresa();
-  if (name === 'os' || name === 'agendamentos') drawNav();
-  current.view.refresh?.(name);
+  mudou.add(name);
+  if (quadro) return;
+  quadro = requestAnimationFrame(() => {
+    quadro = 0;
+    const nomes = [...mudou]; mudou.clear();
+    if (!current) return;
+    if (nomes.includes('config')) applyEmpresa();
+    if (nomes.includes('os') || nomes.includes('agendamentos')) drawNav();
+    for (const n of nomes) current.view.refresh?.(n);
+  });
 });
 
 function applyEmpresa() {
@@ -324,7 +333,14 @@ function iniciarUso() {
   addEventListener('pagehide', enviar);
 }
 async function enter(user) {
-  let perfil = await DB.read('usuarios', user.uid).catch(() => null);
+  const CH = 'pf-perfil-' + user.uid;
+  let guardado = null; try { guardado = JSON.parse(localStorage.getItem(CH) || 'null'); } catch { /* nada */ }
+  const doServidor = DB.read('usuarios', user.uid).then((p) => { if (p && p.ativo !== false) localStorage.setItem(CH, JSON.stringify(p)); else localStorage.removeItem(CH); return p; });
+  if (guardado && guardado.ativo !== false) {
+    // confere depois: se o acesso tiver sido retirado, sai
+    doServidor.then((p) => { if (!p || p.ativo === false) { localStorage.removeItem(CH); DB.logout(); } }).catch(() => {});
+  }
+  let perfil = guardado && guardado.ativo !== false ? guardado : await doServidor.catch(() => null);
   if (!perfil && (await DB.read('contasClientes', user.uid).catch(() => null))) { location.href = '/minha-conta'; return; }
   if (!perfil || perfil.ativo === false) {
     await DB.logout();
@@ -344,7 +360,8 @@ async function enter(user) {
     iniciarUso();
     iniciarRespostas();
     iniciarAgenda();
-    iniciarWhats();
+    // o WhatsApp conecta depois que a tela já apareceu
+    setTimeout(iniciarWhats, 2500);
     // Documentos antigos sem carimbo de data: o administrador carimba uma vez (leitura por diferença)
     if (perfil.admin) setTimeout(async () => {
       if (!DB.DELTA.every((c) => DB.ready(c)) || !DB.DELTA.some((c) => DB.all(c).some((d) => !d.atualizadoEm))) return;

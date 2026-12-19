@@ -106,11 +106,12 @@ export async function startSync(onError) {
       aplicar(name, snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })));
     }, erro(name));
   }
-  const lapides = await chave('excluidos');
+  // Lê do aparelho todas as coleções ao mesmo tempo (antes era uma por vez, e no celular somava segundos)
+  const [lapides, ...locais] = await Promise.all([chave('excluidos'), ...DELTA.map((n) => chave(n))]);
   const mortos = new Map(lapides.docs.map((l) => [l.id, ms(l.em)]));
   const vivo = (name, d) => { const t = mortos.get(`${name}__${d.id}`); return !t || ms(d.atualizadoEm) > t; };
-  for (const name of DELTA) {
-    const { docs, max } = await chave(name);
+  for (const [i, name] of DELTA.entries()) {
+    const { docs, max } = locais[i];
     if (docs.length) aplicar(name, docs.filter((d) => vivo(name, d)));
     // max 0 = aparelho sem cache: lê a coleção inteira uma vez (documentos sem atualizadoEm também)
     const q = max ? query(collection(db, name), where('atualizadoEm', '>=', Timestamp.fromMillis(max))) : collection(db, name);
