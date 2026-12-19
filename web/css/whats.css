@@ -468,3 +468,12 @@ img.emo-in { width: 1.3em; height: 1.3em; margin: -.2em .04em 0; vertical-align:
 .wa-fim b:empty { display: none; }
 @media (max-width: 860px) { .wa-fim { right: 12px; bottom: 76px; } }
 .wa-dia.wa-inicio { position: static; }
+
+/* Celular: botão flutuante de nova conversa na lista, como no WhatsApp */
+.wa-fab-nova { display: none; }
+@media (max-width: 860px) {
+  .wa-lado { position: relative; }
+  .wa-fab-nova { display: grid; place-items: center; position: absolute; right: 14px; bottom: 14px; z-index: 6; width: 56px; height: 56px; border-radius: 18px; border: 0; cursor: pointer;
+    background: #25d366; color: #fff; font-size: 22px; box-shadow: 0 6px 18px rgba(37,211,102,.4), 0 2px 6px rgba(0,0,0,.2); transition: transform .12s; }
+  .wa-fab-nova:active { transform: scale(.92); }
+}

@@ -1209,6 +1209,7 @@ export default {
         </nav>
         <div class="wa-estado hidden" id="waEstado"></div>
         <div class="wa-lista" id="waLista"></div>
+        <button type="button" class="wa-fab-nova" id="waNovoFab" aria-label="Nova conversa">${icon('comment-medical')}</button>
       </aside>
       <section class="wa-conversa" id="waConversa">
         <div class="wa-boas">${icon('comments')}<h2>WhatsApp da loja</h2><p>Escolha uma conversa ao lado ou comece uma nova.<br>Mensagens chegam aqui em tempo real.</p></div>
@@ -1230,6 +1231,7 @@ export default {
     el.querySelectorAll('[data-aba]').forEach((b) => (b.onclick = () => { aba = b.dataset.aba; marcarAba(); desenharLista(); }));
     el.querySelector('#waBusca').oninput = (ev) => { busca = ev.target.value; desenharLista(); buscarNasMensagens(); };
     el.querySelector('#waNovo').onclick = novaConversa;
+    el.querySelector('#waNovoFab').onclick = novaConversa;
     el.querySelector('#waCfg').onclick = abrirConexao;
     el.querySelector('#waConexao').onclick = abrirConexao;
     el.querySelector('#waLista').onclick = (ev) => { const b = ev.target.closest('[data-t]'); if (b) go(`/whatsapp/${b.dataset.t}`); };
