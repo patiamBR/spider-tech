@@ -456,3 +456,15 @@ img.emo-in { width: 1.3em; height: 1.3em; margin: -.2em .04em 0; vertical-align:
 .wa-enc-busca input { width: 100%; padding: 10px 14px 10px 40px !important; border-radius: 999px; }
 .wa-pop { background: var(--solido, var(--surface)) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
 :root { --solido: #ffffff; } [data-theme="dark"] { --solido: #15171c; }
+
+/* Botão "ir para a última mensagem", como no WhatsApp */
+.wa-conversa { position: relative; }
+.wa-fim { position: absolute; right: 16px; bottom: 84px; z-index: 5; width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--solido, var(--surface)); color: var(--muted); font-size: 16px; display: grid; place-items: center;
+  box-shadow: 0 3px 12px rgba(0,0,0,.22); opacity: 0; transform: translateY(10px) scale(.85); pointer-events: none; transition: opacity .18s, transform .18s; }
+.wa-fim.on { opacity: 1; transform: none; pointer-events: auto; }
+.wa-fim:active { transform: scale(.9); }
+.wa-fim b { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #25d366; color: #fff; font-size: 11px; line-height: 20px; text-align: center; }
+.wa-fim b:empty { display: none; }
+@media (max-width: 860px) { .wa-fim { right: 12px; bottom: 76px; } }
+.wa-dia.wa-inicio { position: static; }

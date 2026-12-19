@@ -525,7 +525,7 @@ function desenharMensagens({ manterPosicao = false, rolarFim = false } = {}) {
   const grupo = t && W.isGrupo(t);
   const antes = box.scrollHeight - box.scrollTop;
   const pertoFim = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
-  let html = fimHistorico ? `<div class="wa-dia"><span>Início da conversa</span></div>` : `<div class="wa-mais">${carregandoAntigas ? icon('spinner fa-spin') : ''}</div>`;
+  let html = fimHistorico ? `<div class="wa-dia wa-inicio"><span>Início da conversa</span></div>` : `<div class="wa-mais">${carregandoAntigas ? icon('spinner fa-spin') : ''}</div>`;
   let ultimoDia = '', ant = null;
   const quem = (m) => (m.is_internal_note === 1 || m.is_internal_note === true) ? 'nota' : (m.from_me === 1 || m.from_me === true) ? 'eu' : (m.author || m.sender_name || 'ele');
   for (const m of msgs) {
@@ -544,7 +544,7 @@ function desenharMensagens({ manterPosicao = false, rolarFim = false } = {}) {
 
 // A conversa fica presa na última mensagem enquanto fotos, vídeos e figurinhas terminam de
 // carregar (cada uma aumenta a altura); solta quando a pessoa rola para cima por conta própria
-let grudadoNoFim = false;
+let grudadoNoFim = false, novasAbaixo = 0;
 function irProFim(box) {
   box.scrollTop = box.scrollHeight;
   requestAnimationFrame(() => { if (grudadoNoFim) box.scrollTop = box.scrollHeight; });
@@ -557,6 +557,14 @@ function ligarGrudeNoFim(box) {
     const ro = new ResizeObserver(() => { if (grudadoNoFim) box.scrollTop = box.scrollHeight; });
     new MutationObserver(() => { for (const c of box.children) ro.observe(c); }).observe(box, { childList: true });
   }
+  const btn = el.querySelector('#waFim'), num = el.querySelector('#waFimN');
+  const atualizarBotao = () => {
+    const longe = box.scrollHeight - box.scrollTop - box.clientHeight > 250;
+    btn?.classList.toggle('on', longe);
+    if (!longe && num) { novasAbaixo = 0; num.textContent = ''; }
+  };
+  box.addEventListener('scroll', atualizarBotao, { passive: true });
+  if (btn) btn.onclick = () => { grudadoNoFim = true; novasAbaixo = 0; num.textContent = ''; box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' }); };
   const soltar = () => { if (box.scrollHeight - box.scrollTop - box.clientHeight > 80) grudadoNoFim = false; };
   box.addEventListener('wheel', (e) => { if (e.deltaY < 0) grudadoNoFim = false; }, { passive: true });
   box.addEventListener('touchmove', () => setTimeout(soltar, 50), { passive: true });
@@ -579,6 +587,7 @@ async function abrirConversa(id) {
   el.querySelector('#waConversa').innerHTML = `
     <header class="wa-topo" id="waTopo"></header>
     <div class="wa-msgs" id="waMsgs"><div class="wa-vazio">${icon('spinner fa-spin')}</div></div>
+    <button type="button" class="wa-fim" id="waFim" aria-label="Ir para a última mensagem">${icon('chevron-down')}<b id="waFimN"></b></button>
     <div class="wa-respondendo hidden" id="waResp"></div>
     <form class="wa-comp ${modoNota ? 'nota' : ''}" id="waComp">
       <div class="wa-caixa">
@@ -1102,8 +1111,11 @@ function ligarTempoReal() {
     if (m.ticket_id === abertaId) {
       // a mensagem otimista some quando chega a real
       if (m.from_me) msgs = msgs.filter((x) => !(x.id < 0 && texto(x) === texto(m)));
+      const bx = el.querySelector('#waMsgs');
+      const longe = bx && bx.scrollHeight - bx.scrollTop - bx.clientHeight > 250;
       juntar([m]);
       desenharMensagens();
+      if (longe && !m.from_me) { novasAbaixo++; const n = el.querySelector('#waFimN'); if (n) n.textContent = novasAbaixo > 99 ? '99+' : novasAbaixo; }
       if (!m.from_me) marcarLidaSePreciso();
     }
     if (!m.from_me) pararPresenca(conversas.find((t) => t.id === m.ticket_id));
