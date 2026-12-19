@@ -1,5 +1,5 @@
 // WhatsApp: conversas do número conectado no Morgana, atendidas aqui dentro do sistema.
-import { emojiAnimado, soEmojis, urlAnimado } from '../emoji.js';
+import { soEmojis, emojiApple, emojisNoHtml } from '../emoji.js';
 import * as DB from '../db.js';
 import { esc, icon, fmtPhone, fmtDate, money, digits, toast, norm, modal, go, confirmar } from '../ui.js';
 import * as W from '../whats.js';
@@ -97,7 +97,7 @@ function formatar(s) {
     .replace(/(^|[\s(])_(?!\s)([^_\n]+?)_(?=[\s).,!?:;]|$)/g, '$1<i>$2</i>')
     .replace(/(^|[\s(])~(?!\s)([^~\n]+?)~(?=[\s).,!?:;]|$)/g, '$1<s>$2</s>')
     .replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)]/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
-  return h.replace(/\n/g, '<br>');
+  return emojisNoHtml(h.replace(/\n/g, '<br>'));
 }
 
 // Cliente do cadastro com o mesmo telefone (compara DDD + 8 últimos dígitos)
@@ -199,7 +199,7 @@ function previa(t) {
     if ((tipo === 'audio' || tipo === 'ptt') && !s) { const d = Number(meta.duration || meta.seconds || 0); rot = d ? `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}` : 'Áudio'; }
     if ((tipo === 'document' || tipo === 'attachment') && !s && meta.filename) rot = meta.filename;
     s = `<span class="wa-prev-midia">${icon(def[0])}</span> ${esc(rot)}`;
-  } else s = esc(s);
+  } else s = emojisNoHtml(esc(s), 16);
   const eu = t.last_message_from_me === 1 || t.last_message_from_me === true;
   return `${eu ? `<span class="wa-tick ${Number(t.last_message_ack) >= 3 ? 'lido' : ''}">${icon(Number(t.last_message_ack) >= 2 ? 'check-double' : 'check')}</span> ` : ''}${s}`;
 }
@@ -244,7 +244,7 @@ function desenharLista() {
     return `<button class="wa-item ${t.id === abertaId ? 'ativo' : ''} ${lida(t) ? '' : 'nova'}" data-t="${t.id}">
       ${avatar(t)}
       <span class="wa-item-c">
-        <span class="wa-l1"><strong>${esc(nomeConversa(t))}</strong><time>${quando(ts(t))}</time></span>
+        <span class="wa-l1"><strong>${emojisNoHtml(esc(nomeConversa(t)), 17)}</strong><time>${quando(ts(t))}</time></span>
         <span class="wa-l2"><span class="wa-prev">${(() => { const a = atividade(t); return a ? htmlAtividade(a) : previa(t); })()}</span>
           ${t.pinned ? `<span class="wa-pin">${icon('thumbtack')}</span>` : ''}${t.muted ? `<span class="wa-pin">${icon('bell-slash')}</span>` : ''}
           ${lida(t) ? '' : `<span class="wa-n">${Number(t.unread_count) > 99 ? '99+' : Number(t.unread_count)}</span>`}</span>
@@ -328,7 +328,7 @@ function desenharTopo() {
   const osAbertas = cli ? DB.all('os').filter((o) => o.clienteId === cli.id && OS_ABERTAS(o)) : [];
   top.innerHTML = `<button class="icon-btn wa-voltar" id="waVoltar" title="Voltar">${icon('arrow-left')}</button>
     ${avatar(t)}
-    <div class="wa-topo-c ${atividade(t) ? 'com-ativ' : ''}"><strong>${esc(nomeConversa(t))}</strong><small class="wa-topo-ativ">${atividade(t) ? htmlAtividade(atividade(t)) : ''}</small><small class="wa-topo-info">${esc(telConversa(t))}${cli ? ` · <a href="/clientes/${cli.id}">${icon('id-card')} ${esc(cli.nome)}</a>` : ''}</small></div>
+    <div class="wa-topo-c ${atividade(t) ? 'com-ativ' : ''}"><strong>${emojisNoHtml(esc(nomeConversa(t)), 17)}</strong><small class="wa-topo-ativ">${atividade(t) ? htmlAtividade(atividade(t)) : ''}</small><small class="wa-topo-info">${esc(telConversa(t))}${cli ? ` · <a href="/clientes/${cli.id}">${icon('id-card')} ${esc(cli.nome)}</a>` : ''}</small></div>
     <div class="wa-topo-a">
       ${osAbertas.slice(0, 3).map((o) => `<a class="btn btn-sm" href="/os/${o.numero}" title="${esc(o.equipamento || '')} — ${esc(o.status)}">${icon('screwdriver-wrench')} <span class="wa-rot">OS #</span>${o.numero}</a>`).join('')}
       ${W.isGrupo(t) ? '' : (() => { const p = proximosDoTelefone(t.contact_phone || t.wa_chat_id)[0]; return p ? `<button class="btn btn-sm wa-ag-prox" data-ag-id="${esc(p.id)}" title="${esc(p.tipo || '')} — ${esc(p.status)}">${icon('calendar-check')}<span class="wa-rot"> ${esc(p.data.slice(8, 10) + '/' + p.data.slice(5, 7))} ${esc(p.hora)}</span></button>` : ''; })()}
@@ -505,14 +505,14 @@ function bolha(m, grupo, seguida = false) {
   else {
     const ic = { location: 'location-dot', contact: 'address-card', poll: 'square-poll-horizontal', event: 'calendar' }[m.message_type];
     const so = !ic && soEmojis(texto(m));
-    corpo = so ? `<div class="wa-txt wa-emo-so">${so.map((x) => emojiAnimado(x, so.length === 1 ? 64 : 44)).join('')}</div>`
+    corpo = so ? `<div class="wa-txt wa-emo-so">${so.map((x) => emojiApple(x, so.length === 1 ? 64 : 46, 'emo emo-grande')).join('')}</div>`
       : `<div class="wa-txt">${ic ? icon(ic) + ' ' : ''}${formatar(texto(m))}</div>`;
   }
   const cit = m.reply_to_body ? `<div class="wa-cit"><b>${esc(m.reply_to_sender || '')}</b>${esc(String(m.reply_to_body).slice(0, 160))}</div>` : '';
   const quemA = m.author || m.sender_phone || m.sender_name || '';
   let hA = 0; for (const ch of String(quemA)) hA = (hA * 31 + ch.codePointAt(0)) >>> 0;
   const autor = grupo && !eu && !seguida ? `<div class="wa-autor" style="color:${CORES_AUTOR[hA % CORES_AUTOR.length]}">${esc(m.sender_contact_name || m.sender_name || m.sender_phone || '')}</div>` : '';
-  const reacoes = Array.isArray(m.reactions) && m.reactions.length ? `<div class="wa-reac">${m.reactions.map((r) => emojiAnimado(r.emoji, 18)).join('')}</div>` : '';
+  const reacoes = Array.isArray(m.reactions) && m.reactions.length ? `<div class="wa-reac">${m.reactions.map((r) => emojiApple(r.emoji, 17)).join('')}</div>` : '';
   return `<div class="wa-msg ${eu ? 'eu' : ''} ${seguida ? 'seguida' : 'ponta'} ${m.message_type === 'sticker' ? 'fig' : ''} ${['image', 'video'].includes(m.message_type) && !(m.deleted === 1 || m.deleted === true) && !texto(m).replace(/^\[(Imagem|Vídeo)\]$/i, '').trim() ? 'so-midia' : ''} ${m.message_type === 'audio' ? 'audio' : ''} ${m._enviando ? 'enviando' : ''}" data-m="${m.id}">
     <div class="wa-bolha">${autor}${cit}${corpo}<span class="wa-meta">${m.starred ? icon('star') : ''}${hora(m.timestamp)}${ticks(m)}</span>
       ${m.id > 0 ? `<button class="wa-resp" data-acoes="${m.id}" title="Responder, reagir…">${icon('chevron-down')}</button>` : ''}</div>${reacoes}${falhou}</div>`;
@@ -826,7 +826,7 @@ function acoesMensagem(m, alvo) {
   const apagada = m.deleted === 1 || m.deleted === true;
   const nota = m.is_internal_note === 1 || m.is_internal_note === true;
   const minha = (m.reactions || []).find((r) => r.from_me === 1 || r.from_me === true)?.emoji;
-  const p = popup(alvo, `${m.id > 0 && !apagada && !nota ? `<div class="wa-pop-reac">${REACOES.map((e) => `<button data-r="${e}" class="${e === minha ? 'sel' : ''}">${e}</button>`).join('')}</div>` : ''}
+  const p = popup(alvo, `${m.id > 0 && !apagada && !nota ? `<div class="wa-pop-reac">${REACOES.map((e) => `<button data-r="${e}" class="${e === minha ? 'sel' : ''}">${emojiApple(e, 30, 'emo')}</button>`).join('')}</div>` : ''}
     ${nota ? '' : `<button data-a="responder">${icon('reply')} Responder</button>`}
     ${texto(m) && !apagada ? `<button data-a="copiar">${icon('copy')} Copiar</button>` : ''}
     ${eu && m.id > 0 && !apagada && !nota ? `<button data-a="apagar" class="perigo">${icon('trash')} Apagar para todos</button>` : ''}`, { cls: 'wa-pop-menu' });
@@ -876,18 +876,9 @@ function ligarConversa() {
     trocarBotao(); ta.focus();
   };
   el.querySelector('#waEmoji').onclick = (e) => {
-    const p = popup(e.currentTarget, EMOJIS.map((x) => `<button type="button" data-e="${x}"><span>${x}</span></button>`).join(''), { acima: true, cls: 'wa-pop-emoji' });
+    const p = popup(e.currentTarget, EMOJIS.map((x) => `<button type="button" data-e="${x}">${emojiApple(x, 28)}</button>`).join(''), { acima: true, cls: 'wa-pop-emoji' });
     p.onmousedown = (ev) => ev.preventDefault();
     p.onclick = (ev) => { const b = ev.target.closest('button'); if (b) inserirNoCursor(ta, b.dataset.e); };
-    // ao passar o mouse, o emoji ganha vida (carrega a versão animada só nessa hora)
-    p.onmouseover = (ev) => {
-      const b = ev.target.closest('button[data-e]');
-      if (!b || b.dataset.ani) return;
-      b.dataset.ani = '1';
-      const img = new Image(); img.alt = ''; img.className = 'emo-ani';
-      img.onload = () => { b.innerHTML = ''; b.appendChild(img); };
-      img.src = urlAnimado(b.dataset.e);
-    };
   };
   const box = el.querySelector('#waMsgs');
   box.addEventListener('scroll', () => { if (box.scrollTop < 80) carregarAntigas(); });

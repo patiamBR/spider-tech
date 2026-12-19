@@ -422,3 +422,14 @@ a.disabled { pointer-events: none; opacity: .7; }
 .wa-dia { position: sticky; top: 4px; z-index: 3; margin: 12px 0 8px; }
 .wa-dia span { display: inline-block; background: var(--glass-strong); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 1px 3px rgba(0,0,0,.15); padding: 5px 12px; border-radius: 8px; }
 .wa-resp { top: 50%; transform: translateY(-50%); }
+
+/* Emojis no estilo Apple */
+img.emo { display: inline-block; vertical-align: middle; object-fit: contain; user-select: none; }
+img.emo-in { width: 1.3em; height: 1.3em; margin: -.2em .04em 0; vertical-align: middle; }
+.wa-pop-reac button img.emo { width: 30px; height: 30px; transition: transform .15s cubic-bezier(.3,1.6,.5,1); }
+.wa-pop-reac button:hover img.emo { transform: scale(1.25) translateY(-2px); }
+.wa-pop-reac button.sel { background: color-mix(in srgb, var(--text) 12%, transparent); border-radius: 50%; }
+.wa-pop-emoji button img.emo { width: 28px; height: 28px; transition: transform .12s; }
+.wa-pop-emoji button:hover img.emo { transform: scale(1.18); }
+.wa-reac img.emo { width: 17px; height: 17px; margin: 0 1px; vertical-align: -3px; }
+.wa-emo-so img.emo-grande { filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
